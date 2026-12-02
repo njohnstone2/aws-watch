@@ -103,16 +103,8 @@ func setLogger() {
 	}
 }
 
-func printMessagePayload(msg slack.Message) {
-	b, err := json.MarshalIndent(msg, "", "    ")
-	if err != nil {
-		log.WithError(err).Error("failed_marshalling")
-	}
-	log.WithField("data", string(b)).Info("message_payload")
-}
-
-func slackPost(token, channelId string, msg slack.Message) error {
-	api := slack.New(token)
+func slackPost(token, channelId string, msg slack.Message, opts ...slack.Option) error {
+	api := slack.New(token, opts...)
 	channelID, timestamp, err := api.PostMessage(
 		channelId,
 		slack.MsgOptionBlocks(msg.Blocks.BlockSet...),
