@@ -54,7 +54,7 @@ ci: check build ## Mirror of the CI validate job
 build: ## Build image locally with ko
 	GOFLAGS="$(GOFLAGS)" \
 	KO_DEFAULTBASEIMAGE="$(KO_DEFAULTBASEIMAGE)" \
-		$(KO) build --local -B $(CMD)
+		$(KO) build --local -B $(CMD) -t $(KO_TAGS)
 
 publish: ## Build and push image (override KO_TAGS for releases)
 	GOFLAGS="$(GOFLAGS)" \
