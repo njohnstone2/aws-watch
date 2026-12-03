@@ -55,9 +55,10 @@ override.tf.json
 .terraformrc
 terraform.rc
 
-_temp
+.temp/
 
 .aws-sam
 .env
 dev.json
 /aws-watch
+bin/

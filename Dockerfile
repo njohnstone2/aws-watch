@@ -1,4 +1,4 @@
-FROM public.ecr.aws/bitnami/golang:1.20 as build-image
+FROM public.ecr.aws/bitnami/golang:1.27 as build-image
 
 WORKDIR /go/src
 COPY go.mod go.sum cmd/aws-watch/*.go ./

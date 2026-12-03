@@ -1,0 +1,45 @@
+name: Validate app
+
+# Called by ecr-publish.yml so image publishing is gated on validation.
+# workflow_dispatch allows running this check on its own.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Test, lint, and build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Ko builder
+        uses: ko-build/setup-ko@v0.10
+
+      - name: Cache dev tools
+        uses: actions/cache@v4
+        with:
+          path: bin
+          key: ${{ runner.os }}-tools-${{ hashFiles('Makefile') }}
+
+      - name: Install pinned dev tools
+        run: make install-tools
+
+      - name: Run Go checks
+        run: make check
+
+      - name: Lint Go code
+        run: make lint
+
+      - name: Build container locally
+        run: make build

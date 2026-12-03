@@ -1,0 +1,30 @@
+name: Validate Terraform
+
+# Called by ecr-publish.yml so image publishing is gated on validation.
+# workflow_dispatch allows running this check on its own.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Format and validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: make tf-fmt-check
+
+      - name: Validate configuration
+        run: make tf-validate
