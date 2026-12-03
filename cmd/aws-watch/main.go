@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 
@@ -16,6 +17,17 @@ const (
 	secret_slack_channel_id = "slack_channel_id"
 )
 
+type secretProvider interface {
+	GetAwsSecret(name string) (string, error)
+}
+
+var (
+	newSecretProvider = func(region string) secretProvider {
+		return NewSecretsClient(region)
+	}
+	postSlack = slackPost
+)
+
 func handler(request events.CloudwatchLogsEvent) error {
 	setLogger()
 	LOG_LEVEL := os.Getenv("LOG_LEVEL")
@@ -28,21 +40,23 @@ func handler(request events.CloudwatchLogsEvent) error {
 	}).Info("inputs")
 
 	// fetch secrets
-	secretsClient := NewSecretsClient(AWS_REGION)
+	secretsClient := newSecretProvider(AWS_REGION)
 
 	slackToken, err := secretsClient.GetAwsSecret(secret_slack_token)
 	if err != nil {
-		log.WithError(err).Error("failed_to_get_secret")
+		log.WithError(err).Error("failed_to_get_slack_token")
+		return fmt.Errorf("get slack token secret: %w", err)
 	}
 
-	slackChannelId, channelErr := secretsClient.GetAwsSecret(secret_slack_channel_id)
+	slackChannelId, err := secretsClient.GetAwsSecret(secret_slack_channel_id)
 	if err != nil {
-		log.WithError(channelErr).Error("failed_to_get_secret")
+		log.WithError(err).Error("failed_to_get_slack_channel_id")
+		return fmt.Errorf("get slack channel ID secret: %w", err)
 	}
 
 	log.WithFields(log.Fields{
-		"token":      slackToken,
-		"channel_id": slackChannelId,
+		"token_present": slackToken != "",
+		"channel_id":    slackChannelId,
 	}).Debug("secrets")
 
 	parsed, err := request.AWSLogs.Parse()
@@ -64,7 +78,7 @@ func handler(request events.CloudwatchLogsEvent) error {
 			}
 
 			msg := buildMessage(event)
-			pErr := slackPost(slackToken, slackChannelId, msg)
+			pErr := postSlack(slackToken, slackChannelId, msg)
 			if pErr != nil {
 				log.WithError(pErr).Error("failed_post_to_slack")
 				return pErr
