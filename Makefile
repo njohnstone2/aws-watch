@@ -16,12 +16,22 @@ TERRAFORM_DOCS_VERSION ?= v0.25.1
 AWS_REGION ?= us-east-1
 AWS_ACCOUNT_ID ?= $(shell aws sts get-caller-identity --query Account --output text)
 KO_DOCKER_REPO ?= $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com/njohnstone2
-KO_DEFAULTBASEIMAGE ?= public.ecr.aws/lambda/go:1
+KO_DEFAULTBASEIMAGE ?= public.ecr.aws/lambda/provided:al2023
 KO_TAGS ?= $(shell git rev-parse --short HEAD)
 TEST_SUITE ?= ./...
 
+LOCAL_IMAGE ?= ko.local/aws-watch:$(KO_TAGS)
+LOCAL_EVENT ?= ec2_sg.json
+LOCAL_EVENTS_DIR ?= $(CURDIR)/testdata
+LOCAL_REGION ?= $(AWS_REGION)
+LOCAL_LOG_LEVEL ?= INFO
+
+# Credentials are supplied at runtime, like `sam local invoke`: env vars when set,
+# otherwise the selected profile from ~/.aws (including its SSO cache).
+LOCAL_CREDENTIALS ?= $(if $(AWS_ACCESS_KEY_ID),-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY $(if $(AWS_SESSION_TOKEN),-e AWS_SESSION_TOKEN),-v "$(HOME)/.aws:/root/.aws:ro" -e AWS_PROFILE=$(or $(AWS_PROFILE),default))
+
 .PHONY: help fmt fmt-check vet lint test test-race test-cover vulncheck check ci \
-        build publish clean sam-build sam-local tf-fmt tf-fmt-check tf-validate \
+        build publish local clean tf-fmt tf-fmt-check tf-validate \
         tf-docs actionlint verify install-tools
 
 help: ## Show available targets
@@ -61,6 +71,21 @@ publish: ## Build and push image (override KO_TAGS for releases)
 	KO_DOCKER_REPO="$(KO_DOCKER_REPO)" \
 	KO_DEFAULTBASEIMAGE="$(KO_DEFAULTBASEIMAGE)" \
 		$(KO) build -B $(CMD) -t $(KO_TAGS)
+
+# Runs the real handler through the RIE that ships in provided:al2023
+local: build ## Replay a test event with real secrets + Slack
+	docker run --rm --platform linux/amd64 \
+		$(LOCAL_CREDENTIALS) \
+		-e LOG_LEVEL="$(LOCAL_LOG_LEVEL)" -e REGION="$(LOCAL_REGION)" \
+		-e EVENT="$(LOCAL_EVENT)" \
+		-v "$(LOCAL_EVENTS_DIR):/events:ro" \
+		--entrypoint /bin/sh $(LOCAL_IMAGE) -c '\
+		/usr/local/bin/aws-lambda-rie /ko-app/aws-watch & \
+		until curl -s -o /dev/null http://127.0.0.1:8080/2015-03-31/functions/function/invocations; do sleep 0.1; done; \
+		response=$$(curl -sS -X POST http://127.0.0.1:8080/2015-03-31/functions/function/invocations \
+		  -H "Content-Type: application/json" --data-binary @/events/$$EVENT); \
+		echo "$$response"; \
+		case "$$response" in *'"errorMessage"'*) exit 1;; esac'
 
 tf-fmt: ## Format Terraform
 	$(TF) -chdir=$(TF_DIR) fmt -recursive
