@@ -7,36 +7,99 @@ A lambda function that monitors AWS Cloudtrail management events and publishes t
 </p>
 
 ## Getting Started
-- setup a slack bot to receive the events
-- setup cloudtrail management events
-- build the lambda function
-- deploy to ECR
+
+Terraform is the only deployment path. CI builds and publishes the container image to
+AWS Public ECR, but AWS Lambda cannot pull images from Public ECR directly: you must copy
+the image into the private `aws-watch` ECR repository that Terraform creates and point the
+Lambda at that repository.
+
+1. **Install the prerequisites.** You need Go 1.27+, AWS CLI v2, Docker,
+   [ko](https://ko.build/install/), and Terraform 1.6 or newer. Run `make install-tools`
+   to install the additional Go-based development tools (linters, vulncheck,
+   terraform-docs) into `bin/`.
+
+2. **Create the Slack bot.** Follow [docs/slack.md](docs/slack.md) to create an app with
+   the `chat:write` scope, invite it to a channel, and record the bot token (starts with
+   `xoxb-`) and the channel ID.
+
+3. **Configure Terraform.** Copy `deploy/terraform/variables/example.tfvars` and set
+   `aws_account_id`, `aws_region`, and `cloudwatch_log_group_name` for your account.
+   To use the private ECR repository, set `create_ecr_pullthrough_cache = false`, set
+   `image_repo` to `<account>.dkr.ecr.<region>.amazonaws.com/aws-watch`, and set
+   `image_tag` to the tag you will push in step 5. Enable the optional modules as needed:
+   `events_cloudtrail_enabled = true` creates the multi-region CloudTrail trail and its
+   CloudWatch Logs group, and `event_forwarding_enabled = true` forwards events from
+   other regions (see [docs/region_event_forwarding.md](docs/region_event_forwarding.md)).
+   If you use an existing trail instead, send its management events to a CloudWatch Logs
+   group whose name matches `cloudwatch_log_group_name`
+   (see [docs/cloudwatch_log_monitoring.md](docs/cloudwatch_log_monitoring.md)).
+
+4. **Provide the Slack secrets.** Terraform creates `slack_token` and `slack_channel_id`
+   with placeholder values. Set the real values from step 2, either locally before
+   applying or with `aws secretsmanager put-secret-value` after the secrets exist. Never
+   commit the token or channel ID; if you set them out of band, add a
+   `lifecycle { ignore_changes = [secret_string] }` rule to the two `secret_version`
+   resources so later applies do not restore the placeholders.
+
+5. **Create the private repository and copy the image.** Terraform creates the private
+   `aws-watch` repository (its URL is also exported as `aws_watch_ecr_repository_url`).
+   Create it first, then copy the CI-published image from Public ECR into it:
+   ```bash
+   cd deploy/terraform
+   terraform init
+   terraform apply -target=aws_ecr_repository.aws_watch -var-file variables/<your>.tfvars
+
+   aws ecr get-login-password --region us-east-1 | \
+     docker login --username AWS --password-stdin public.ecr.aws
+   docker pull public.ecr.aws/njohnstone2/aws-watch:<tag>
+   aws ecr get-login-password --region <region> | \
+     docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
+   docker tag public.ecr.aws/njohnstone2/aws-watch:<tag> \
+     <account>.dkr.ecr.<region>.amazonaws.com/aws-watch:<tag>
+   docker push <account>.dkr.ecr.<region>.amazonaws.com/aws-watch:<tag>
+   ```
+   The private repository is immutable, so each new image needs a new tag (for example a
+   `v*` version tag or a git SHA); update `image_tag` in your tfvars to match.
+
+6. **Deploy with Terraform.**
+   ```bash
+   cd deploy/terraform
+   terraform apply -var-file variables/<your>.tfvars
+   ```
+   This creates the Lambda, its execution role, the CloudWatch Logs subscription filter
+   that forwards `Create*`/`Update*`/`Delete*` events, and the optional modules you
+   enabled.
+
+7. **Verify.** Run `make local` to replay a sample event through the Lambda Runtime
+   Interface Emulator (see [Testing locally](#testing-locally)), then trigger a real
+   management event to confirm the message appears in Slack.
 
 ## Testing locally
+
+`make local` builds the image with ko and replays an example CloudWatch Logs event through
+the Lambda Runtime Interface Emulator bundled in the image. Uses your ambient AWS credentials (environment variables,
+or a profile from `~/.aws`) to fetch the `slack_token` and `slack_channel_id`
+secrets, then posts the message to your real Slack channel.
+
+```bash
+make local
+make local LOCAL_REGION=ap-southeast-2 LOCAL_EVENT=my_event.json
 ```
-cd deploy/sam
-cat >> dev.json << 'END'
-{
-  "Parameters": {
-    "LOG_LEVEL": "DEBUG",
-    "REGION": "<ENTER_AWS_REGION>"
-  }
-}
-END
-sam build 
-sam local invoke -e test_events/ec2_sg.json -n dev.json
-```
+
+The AWS identity needs `secretsmanager:GetSecretValue` on both secrets in the
+configured region (`us-east-1` by default). The channel ID is not a secret — it is
+kept in Secrets Manager only for convenience today and will move to configuration
+later. If `~/.aws` uses an SSO profile, run `aws sso login --profile <name>` on the
+host first — the container reuses the cached token from `~/.aws/sso/cache`.
+More test fixtures can be added as JSON files in `testdata/` using the same shape CloudWatch Logs
+sends to Lambda (see `testdata/ec2_sg.json`).
 
 ## Deploy to AWS
-```
-cd deploy/sam
-sam build
-sam deploy
-```
 
-### Terraform
-```
+Terraform is the deployment path; CI builds and publishes the image to AWS Public ECR with ko:
+
+```bash
 cd deploy/terraform
 terraform init
-terraform plan -var-file variables/dev.tfvars 
+terraform plan -var-file variables/example.tfvars
 ```
