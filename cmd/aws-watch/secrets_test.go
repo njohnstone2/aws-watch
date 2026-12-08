@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -44,14 +45,13 @@ func TestBatchGetSecrets(t *testing.T) {
 		secretsClient := &MockSecretsClient{
 			GetAwsSecretsFunc: func(secrets ...string) (map[string]string, error) {
 				return map[string]string{
-					"slack_token":            "abc",
-					"slack_channel_id_teamA": "def",
-					"slack_channel_id_teamB": "123",
+					"slack_token": "abc",
+					"secret_a":    "def",
+					"secret_b":    "123",
 				}, nil
 			},
 		}
 
-		// secrets, err := secretsClient.GetAwsSecrets("slack_token", "slack_channel_id_teamA", "slack_channel_id_teamB")
 		secrets, err := secretsClient.GetAwsSecrets()
 		assert.NoError(t, err)
 		assert.Equal(t, 3, len(secrets))
@@ -60,10 +60,15 @@ func TestBatchGetSecrets(t *testing.T) {
 
 func TestSecretsError(t *testing.T) {
 	t.Run("Fetch Invalid Secret Name", func(t *testing.T) {
+		expected := errors.New("secret not found")
+		secretsClient := &MockSecretsClient{
+			GetAwsSecretFunc: func(string) (string, error) {
+				return "", expected
+			},
+		}
 
-		secretsClient := NewSecretsClient(AWS_REGION)
 		_, err := secretsClient.GetAwsSecret("invalid")
 
-		assert.Error(t, err)
+		assert.ErrorIs(t, err, expected)
 	})
 }

@@ -27,7 +27,7 @@ jobs:
         uses: ko-build/setup-ko@v0.10
 
       - name: Cache dev tools
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: bin
           key: ${{ runner.os }}-tools-${{ hashFiles('Makefile') }}

@@ -11,11 +11,13 @@ Ensure you have access to the slack workspace that will host your slack bot
 5. Under `Scopes` add the following to `Bot Token Scopes`:
 - chat:write
 6. Under `OAuth Tokens for Your Workspace` select `Install to Workspace`
-7. Take note of the generated bot token as you will need to add it to your lambda configuration \
+7. Take note of the generated bot token — it goes into the `slack_token` Secrets Manager
+   secret used by the Lambda \
 NOTE: the bot token should begin with `xoxb-`
 
 ## Adding the bot to a channel / Finding your channel ID
 1. Navigate to https://app.slack.com/
 2. Select the slack channel and mention the bot to add it (e.g. @AWSWatch)
-3. Take note of the channel ID as you will need to add it to your lambda configuration \
+3. Take note of the channel ID — it goes in the `slack.channel-id` field of each
+   subscriber in the S3 config file (see `config/example.yaml`), not in Secrets Manager \
 NOTE: The channel ID is the last section of the url (e.g. `https://app.slack.com/client/<WORKSPACE_ID>/<CHANNEL_ID>`)

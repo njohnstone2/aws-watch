@@ -19,6 +19,24 @@ const (
 	cloudwatch_eks_audit_log_prefix = "kube-apiserver-audit-"
 )
 
+type secretProvider interface {
+	GetAwsSecret(name string) (string, error)
+}
+
+type configProvider interface {
+	LoadConfig(ctx context.Context, bucket, filename string) (*AppConfig, error)
+}
+
+var (
+	newSecretProvider = func(region string) secretProvider {
+		return NewSecretsClient(region)
+	}
+	newConfigProvider = func(ctx context.Context, region string) (configProvider, error) {
+		return NewConfigClient(ctx, region)
+	}
+	postSlack = slackPost
+)
+
 func handler(request events.CloudwatchLogsEvent) error {
 	LOG_LEVEL := os.Getenv("LOG_LEVEL")
 	AWS_REGION := os.Getenv("REGION")
@@ -35,31 +53,31 @@ func handler(request events.CloudwatchLogsEvent) error {
 	ctx := context.Background()
 
 	// Load Subscriber Configuration
-	configClient, err := NewConfigClient(ctx, AWS_REGION)
+	configClient, err := newConfigProvider(ctx, AWS_REGION)
 	if err != nil {
 		log.WithError(err).Error("failed_to_init_s3_client")
-		return err
+		return fmt.Errorf("init config client: %w", err)
 	}
 
 	c, cErr := configClient.LoadConfig(ctx, S3_BUCKET_NAME, S3_FILENAME)
 	if cErr != nil {
 		log.WithError(cErr).Error("failed_to_load_config")
-		return err
+		return fmt.Errorf("load config: %w", cErr)
 	}
 
 	if len(c.Subscribers) == 0 {
 		err := fmt.Errorf("one or more subscribers must be configured")
-		log.WithError(err).Fatal("No subscribers found. Check config file exists.")
+		log.WithError(err).Error("no_subscribers_configured")
 		return err
 	}
 
 	// fetch secrets
-	secretsClient := NewSecretsClient(AWS_REGION)
+	secretsClient := newSecretProvider(AWS_REGION)
 
 	slackToken, err := secretsClient.GetAwsSecret(secret_slack_token)
 	if err != nil {
-		log.WithError(err).Error("failed_to_get_secret")
-		return err
+		log.WithError(err).Error("failed_to_get_slack_token")
+		return fmt.Errorf("get slack token secret: %w", err)
 	}
 
 	oncallClient := NewGrafanaOncallClient()
@@ -111,6 +129,7 @@ func handler(request events.CloudwatchLogsEvent) error {
 					"team":           s.Name,
 					"event_source":   event.EventSource,
 					"oncall_sources": s.Notifiers.GrafanaOncall.Sources,
+					"slack_sources":  s.Notifiers.Slack.Sources,
 				}).Info("Evaluating Subscriber...")
 				if s.Notifiers.GrafanaOncall.Enabled && sliceContains(s.Notifiers.GrafanaOncall.Sources, event.EventSource) {
 					msg := oncallClient.buildMessage(event)
@@ -150,7 +169,7 @@ func handler(request events.CloudwatchLogsEvent) error {
 					}).Debug("Posting event to Slack")
 
 					msg := buildMessage(event)
-					pErr := slackPost(slackToken, s.Notifiers.Slack.ChannelId, msg)
+					pErr := postSlack(slackToken, s.Notifiers.Slack.ChannelId, msg)
 					if pErr != nil {
 						log.WithFields(log.Fields{
 							"channel_id": s.Notifiers.Slack.ChannelId,
@@ -219,8 +238,8 @@ func printMessagePayload(msg slack.Message) {
 	log.WithField("data", string(b)).Info("message_payload")
 }
 
-func slackPost(token, channelId string, msg slack.Message) error {
-	api := slack.New(token)
+func slackPost(token, channelId string, msg slack.Message, opts ...slack.Option) error {
+	api := slack.New(token, opts...)
 	channelID, timestamp, err := api.PostMessage(
 		channelId,
 		slack.MsgOptionBlocks(msg.Blocks.BlockSet...),

@@ -25,6 +25,8 @@ LOCAL_EVENT ?= ec2_sg.json
 LOCAL_EVENTS_DIR ?= $(CURDIR)/testdata
 LOCAL_REGION ?= $(AWS_REGION)
 LOCAL_LOG_LEVEL ?= INFO
+S3_BUCKET_NAME ?= $(shell $(TF) -chdir=$(TF_DIR) output -raw config_bucket_name 2>/dev/null)
+S3_FILENAME ?= config.yaml
 
 # Credentials are supplied at runtime, like `sam local invoke`: env vars when set,
 # otherwise the selected profile from ~/.aws (including its SSO cache).
@@ -77,6 +79,7 @@ local: build ## Replay a test event with real secrets + Slack
 	docker run --rm --platform linux/amd64 \
 		$(LOCAL_CREDENTIALS) \
 		-e LOG_LEVEL="$(LOCAL_LOG_LEVEL)" -e REGION="$(LOCAL_REGION)" \
+		-e S3_BUCKET_NAME="$(S3_BUCKET_NAME)" -e S3_FILENAME="$(S3_FILENAME)" \
 		-e EVENT="$(LOCAL_EVENT)" \
 		-v "$(LOCAL_EVENTS_DIR):/events:ro" \
 		--entrypoint /bin/sh $(LOCAL_IMAGE) -c '\

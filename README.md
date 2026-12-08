@@ -33,13 +33,16 @@ Lambda at that repository.
    If you use an existing trail instead, send its management events to a CloudWatch Logs
    group whose name matches `cloudwatch_log_group_name`
    (see [docs/cloudwatch_log_monitoring.md](docs/cloudwatch_log_monitoring.md)).
+   The handler loads its subscriber list from S3, so `s3_config_content` is required —
+   see `deploy/terraform/variables/example.tfvars` for the YAML shape. Channel IDs and
+   event-source filters live in this config, not in Secrets Manager.
 
-4. **Provide the Slack secrets.** Terraform creates `slack_token` and `slack_channel_id`
-   with placeholder values. Set the real values from step 2, either locally before
-   applying or with `aws secretsmanager put-secret-value` after the secrets exist. Never
-   commit the token or channel ID; if you set them out of band, add a
-   `lifecycle { ignore_changes = [secret_string] }` rule to the two `secret_version`
-   resources so later applies do not restore the placeholders.
+4. **Provide the Slack token.** Terraform creates only the `slack_token` secret with a
+   placeholder value. Set the real bot token from step 2, either locally before applying
+   or with `aws secretsmanager put-secret-value` after the secret exists. Never commit the
+   token; if you set it out of band, add a
+   `lifecycle { ignore_changes = [secret_string] }` rule to the `secret_version` resource
+   so later applies do not restore the placeholder.
 
 5. **Create the private repository and copy the image.** Terraform creates the private
    `aws-watch` repository (its URL is also exported as `aws_watch_ecr_repository_url`).
@@ -78,18 +81,19 @@ Lambda at that repository.
 
 `make local` builds the image with ko and replays an example CloudWatch Logs event through
 the Lambda Runtime Interface Emulator bundled in the image. Uses your ambient AWS credentials (environment variables,
-or a profile from `~/.aws`) to fetch the `slack_token` and `slack_channel_id`
-secrets, then posts the message to your real Slack channel.
+or a profile from `~/.aws`) to fetch the `slack_token` secret and read the subscriber config
+from S3, then posts messages to the Slack channels configured there.
 
 ```bash
 make local
-make local LOCAL_REGION=ap-southeast-2 LOCAL_EVENT=my_event.json
+make local LOCAL_REGION=ap-southeast-2 LOCAL_EVENT=my_event.json S3_BUCKET_NAME=my-config-bucket
 ```
 
-The AWS identity needs `secretsmanager:GetSecretValue` on both secrets in the
-configured region (`us-east-1` by default). The channel ID is not a secret — it is
-kept in Secrets Manager only for convenience today and will move to configuration
-later. If `~/.aws` uses an SSO profile, run `aws sso login --profile <name>` on the
+The AWS identity needs `secretsmanager:GetSecretValue` on `slack_token` and `s3:GetObject`
+on the config object in the configured region (`us-east-1` by default). `S3_BUCKET_NAME`
+defaults to the Terraform `config_bucket_name` output and `S3_FILENAME` defaults to
+`config.yaml`. Channel IDs come from that config file, not from Secrets Manager.
+If `~/.aws` uses an SSO profile, run `aws sso login --profile <name>` on the
 host first — the container reuses the cached token from `~/.aws/sso/cache`.
 More test fixtures can be added as JSON files in `testdata/` using the same shape CloudWatch Logs
 sends to Lambda (see `testdata/ec2_sg.json`).

@@ -6,7 +6,7 @@ cloudwatch_log_group_name = "CloudTrailManagementEvents"
 event_forwarding_enabled  = true
 events_cloudtrail_enabled = true
 
-s3_config_content  = <<EOF
+s3_config_content = <<EOF
 subscribers:
   - id: teamA
     name: Team A

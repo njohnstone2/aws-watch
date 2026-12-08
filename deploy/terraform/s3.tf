@@ -19,3 +19,8 @@ resource "aws_s3_object" "config" {
   key     = var.s3_config_filename
   content = var.s3_config_content
 }
+
+output "config_bucket_name" {
+  description = "Name of the S3 bucket holding the aws-watch subscriber config"
+  value       = aws_s3_bucket.main.id
+}
