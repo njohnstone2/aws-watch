@@ -35,11 +35,20 @@ jobs:
       - name: Install pinned dev tools
         run: make install-tools
 
-      - name: Run Go checks
-        run: make check
+      - name: Fmt Go Code
+        run: make fmt-check
 
-      - name: Lint Go code
+      - name: Lint Go Code
         run: make lint
 
-      - name: Build container locally
+      - name: Vet Go Code
+        run: make vet
+
+      - name: Test Go Code
+        run: make test
+
+      - name: Vulncheck Go Code
+        run: make vulncheck
+
+      - name: Build Image
         run: make build

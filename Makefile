@@ -60,7 +60,7 @@ test-cover: ## Coverage report
 	$(GO) test -coverprofile=coverage.out $(TEST_SUITE)
 	$(GO) tool cover -func=coverage.out | tail -1
 
-check: fmt-check vet test vulncheck ## Local Go gate
+check: fmt-check vet test vulncheck lint ## Local Go gate
 ci: check build ## Mirror of the CI validate job
 
 build: ## Build image locally with ko

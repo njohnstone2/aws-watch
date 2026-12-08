@@ -20,9 +20,29 @@ resource "aws_iam_role" "execution_role" {
 EOF
 }
 
-resource "aws_iam_role_policy_attachment" "s3_readonly" {
+resource "aws_iam_policy" "s3_config_read" {
+  name        = "${var.app_name}-s3-config-read"
+  description = "Grants access to read only the subscriber config object"
+  policy      = <<POLICY
+ {
+     "Version": "2012-10-17",
+     "Statement": [
+         {
+             "Sid": "ReadSubscriberConfigObject",
+             "Effect": "Allow",
+             "Action": [
+                 "s3:GetObject"
+             ],
+             "Resource": "${aws_s3_bucket.main.arn}/${var.s3_config_filename}"
+         }
+     ]
+ }
+ POLICY
+}
+
+resource "aws_iam_role_policy_attachment" "s3_config_read" {
   role       = aws_iam_role.execution_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"
+  policy_arn = aws_iam_policy.s3_config_read.arn
 }
 
 resource "aws_iam_role_policy_attachment" "cloudwatch_logs" {

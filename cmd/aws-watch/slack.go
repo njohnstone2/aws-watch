@@ -9,15 +9,12 @@ import (
 )
 
 func buildMessage(e Event) slack.Message {
-	var msg = slack.Message{}
 	switch e.EventSource {
 	case "EKS":
-		msg = buildEKSMessage(*e.EKS)
+		return buildEKSMessage(*e.EKS)
 	default:
-		msg = buildCloudTrailMessage(*e.Cloudtrail)
+		return buildCloudTrailMessage(*e.Cloudtrail)
 	}
-
-	return msg
 }
 
 func buildEKSMessage(e EKSEvent) slack.Message {
