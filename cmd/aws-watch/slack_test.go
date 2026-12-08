@@ -103,4 +103,14 @@ func TestBuildEKSMessage(t *testing.T) {
 		assert.Equal(t, slack.MBTSection, msg.Blocks.BlockSet[3].BlockType())
 		assert.Equal(t, slack.MBTSection, msg.Blocks.BlockSet[4].BlockType())
 	})
+
+	t.Run("Build EKS Message without source IPs", func(t *testing.T) {
+		event := eksEvent
+		event.SourceIPs = nil
+
+		assert.NotPanics(t, func() {
+			msg := buildEKSMessage(event)
+			assert.Equal(t, 5, len(msg.Blocks.BlockSet))
+		})
+	})
 }

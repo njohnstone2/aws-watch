@@ -143,23 +143,27 @@ func handler(request events.CloudwatchLogsEvent) error {
 					log.WithFields(log.Fields{
 						"team":        s.Name,
 						"source":      event.EventSource,
-						"webhook_url": s.Notifiers.GrafanaOncall.WebhookUrl,
-						"msg":         msg,
+						"alert_title": alert.Title,
 					}).Info("Posting event to Grafana Oncall")
+					log.WithFields(log.Fields{
+						"team":   s.Name,
+						"source": event.EventSource,
+						"msg":    msg,
+					}).Debug("grafana_oncall_message_payload")
 
 					err := oncallClient.CreateAlert(s.Notifiers.GrafanaOncall.WebhookUrl, alert)
 					if err != nil {
 						log.WithError(err).WithFields(log.Fields{
+							"team":   s.Name,
+							"source": event.EventSource,
+						}).Error("failed_post_to_grafana_oncall")
+					} else {
+						log.WithFields(log.Fields{
 							"team":        s.Name,
 							"source":      event.EventSource,
-							"webhook_url": s.Notifiers.GrafanaOncall.WebhookUrl,
-						}).Error("failed_post_to_grafana_oncall")
+							"alert_title": alert.Title,
+						}).Info("Message successfully sent to Grafana Oncall")
 					}
-					log.WithFields(log.Fields{
-						"webhook_url": s.Notifiers.GrafanaOncall.WebhookUrl,
-						"source":      event.EventSource,
-						"alert_title": alert.Title,
-					}).Info("Message successfully sent to Grafana Oncall")
 				}
 
 				if s.Notifiers.Slack.Enabled && sliceContains(s.Notifiers.Slack.Sources, event.EventSource) {

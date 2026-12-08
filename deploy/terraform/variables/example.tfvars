@@ -6,6 +6,9 @@ cloudwatch_log_group_name = "CloudTrailManagementEvents"
 event_forwarding_enabled  = true
 events_cloudtrail_enabled = true
 
+# EKS audit log groups must already exist (enable EKS audit control plane logging first).
+# eks_cluster_names = ["example-eks"]
+
 s3_config_content = <<EOF
 subscribers:
   - id: teamA

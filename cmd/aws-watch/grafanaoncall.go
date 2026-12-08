@@ -112,7 +112,9 @@ func (g *GrafanaOncallClient) buildEKSMessage(e EKSEvent) string {
 
 func prettyPrintJson(d interface{}) string {
 	b, err := json.MarshalIndent(d, "", "  ")
-	log.WithError(err).Error("prettyPrintJson() failed to parse object")
+	if err != nil {
+		log.WithError(err).Error("prettyPrintJson() failed to parse object")
+	}
 
 	return string(b)
 }

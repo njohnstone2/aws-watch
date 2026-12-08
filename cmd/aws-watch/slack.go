@@ -27,10 +27,15 @@ func buildEKSMessage(e EKSEvent) slack.Message {
 		e.User.Username = "N/A"
 	}
 
+	sourceIP := "N/A"
+	if len(e.SourceIPs) > 0 {
+		sourceIP = e.SourceIPs[0]
+	}
+
 	// Fields
 	serviceField := slack.NewTextBlockObject("mrkdwn", fmt.Sprintf("*Service:*\n%s", "EKS"), false, false)
 	whenField := slack.NewTextBlockObject("mrkdwn", fmt.Sprintf("*Time:*\n%s", e.RequestReceivedTimestamp.Format("2006-01-02 15:04:05")), false, false)
-	sourceIpField := slack.NewTextBlockObject("mrkdwn", fmt.Sprintf("*Source IP:*\n%s", e.SourceIPs[0]), false, false)
+	sourceIpField := slack.NewTextBlockObject("mrkdwn", fmt.Sprintf("*Source IP:*\n%s", sourceIP), false, false)
 	actionField := slack.NewTextBlockObject("mrkdwn", fmt.Sprintf("*Action:*\n%s", e.Verb), false, false)
 	agentField := slack.NewTextBlockObject("mrkdwn", fmt.Sprintf("*UserAgent:*\n%s", e.UserAgent), false, false)
 	userField := slack.NewTextBlockObject("mrkdwn", fmt.Sprintf("*Username:*\n%s", e.User.Username), false, false)

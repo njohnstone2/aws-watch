@@ -13,7 +13,6 @@ resource "aws_s3_bucket" "main" {
   }
 }
 
-## TODO move to tfvars
 resource "aws_s3_object" "config" {
   bucket  = aws_s3_bucket.main.id
   key     = var.s3_config_filename

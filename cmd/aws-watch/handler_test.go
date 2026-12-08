@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -187,6 +188,29 @@ func TestHandler_DoesNotLogTokenValue(t *testing.T) {
 	assert.NotContains(t, output, "xoxb-super-secret-token")
 	assert.Contains(t, output, "failed_to_parse_event")
 	assert.Empty(t, *slackCalls)
+}
+
+func TestHandler_EKSFixture(t *testing.T) {
+	useFakeConfig(t, slackSubscriber("C-config-channel"), nil)
+	useFakeSecrets(t, &fakeSecretProvider{values: map[string]string{
+		secret_slack_token: "xoxb-test",
+	}})
+	slackCalls := stubSlack(t)
+
+	data, err := os.ReadFile("../../testdata/eks_audit.json")
+	require.NoError(t, err)
+	var event events.CloudwatchLogsEvent
+	require.NoError(t, json.Unmarshal(data, &event))
+
+	parsed, err := event.AWSLogs.Parse()
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(parsed.LogStream, cloudwatch_eks_audit_log_prefix))
+	assert.Equal(t, "/aws/eks/example-eks/cluster", parsed.LogGroup)
+
+	require.NoError(t, handler(event))
+	require.Len(t, *slackCalls, 1)
+	assert.Equal(t, "C-config-channel", (*slackCalls)[0].channel)
+	assert.NotEmpty(t, (*slackCalls)[0].msg.Blocks.BlockSet)
 }
 
 func TestHandler_PostsMessageWithConfigChannel(t *testing.T) {

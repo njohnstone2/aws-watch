@@ -25,6 +25,7 @@
 | Name | Type |
 | ---- | ---- |
 | [aws_cloudwatch_log_subscription_filter.cloudtrail_trigger](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_subscription_filter) | resource |
+| [aws_cloudwatch_log_subscription_filter.eks_audit](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_subscription_filter) | resource |
 | [aws_ecr_lifecycle_policy.aws_watch](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecr_lifecycle_policy) | resource |
 | [aws_ecr_pull_through_cache_rule.ecr_public](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecr_pull_through_cache_rule) | resource |
 | [aws_ecr_repository.aws_watch](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecr_repository) | resource |
@@ -36,6 +37,7 @@
 | [aws_iam_role_policy_attachment.s3_config_read](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_lambda_function.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
 | [aws_lambda_permission.cloudtrail_invoke](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
+| [aws_lambda_permission.eks_invoke](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
 | [aws_s3_bucket.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
 | [aws_s3_object.config](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_object) | resource |
 | [aws_secretsmanager_secret.slack_token](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret) | resource |
@@ -52,6 +54,7 @@
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | AWS Region | `string` | n/a | yes |
 | <a name="input_cloudwatch_log_group_name"></a> [cloudwatch\_log\_group\_name](#input\_cloudwatch\_log\_group\_name) | Cloudwatch log group containing cloudtrail events | `string` | n/a | yes |
 | <a name="input_create_ecr_pullthrough_cache"></a> [create\_ecr\_pullthrough\_cache](#input\_create\_ecr\_pullthrough\_cache) | Whether an ECR pull through cache should be created to track upstream project changes | `bool` | `true` | no |
+| <a name="input_eks_cluster_names"></a> [eks\_cluster\_names](#input\_eks\_cluster\_names) | EKS cluster names whose audit log events should be forwarded to the Lambda | `list(string)` | `[]` | no |
 | <a name="input_enable_monitor_management_events"></a> [enable\_monitor\_management\_events](#input\_enable\_monitor\_management\_events) | Whether the Cloudtrail Management events module should be created | `bool` | `false` | no |
 | <a name="input_event_forwarding_enabled"></a> [event\_forwarding\_enabled](#input\_event\_forwarding\_enabled) | Whether the Region event forwarding module should be created | `bool` | `false` | no |
 | <a name="input_event_forwarding_source_region"></a> [event\_forwarding\_source\_region](#input\_event\_forwarding\_source\_region) | The source region for the event forwarding module | `string` | `"us-east-1"` | no |

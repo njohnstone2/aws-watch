@@ -33,6 +33,11 @@ Lambda at that repository.
    If you use an existing trail instead, send its management events to a CloudWatch Logs
    group whose name matches `cloudwatch_log_group_name`
    (see [docs/cloudwatch_log_monitoring.md](docs/cloudwatch_log_monitoring.md)).
+   To forward EKS audit events, enable audit control plane logging on each cluster first
+   (this creates `/aws/eks/<cluster>/cluster`), then list the cluster names in
+   `eks_cluster_names`. Terraform adds a subscription filter for mutating audit verbs and
+   a scoped Lambda invoke permission per cluster; a subscriber must also list `EKS` (or
+   `*`) in its notifier `sources`.
    The handler loads its subscriber list from S3, so `s3_config_content` is required —
    see `deploy/terraform/variables/example.tfvars` for the YAML shape. Channel IDs and
    event-source filters live in this config, not in Secrets Manager.
@@ -95,8 +100,10 @@ defaults to the Terraform `config_bucket_name` output and `S3_FILENAME` defaults
 `config.yaml`. Channel IDs come from that config file, not from Secrets Manager.
 If `~/.aws` uses an SSO profile, run `aws sso login --profile <name>` on the
 host first — the container reuses the cached token from `~/.aws/sso/cache`.
-More test fixtures can be added as JSON files in `testdata/` using the same shape CloudWatch Logs
-sends to Lambda (see `testdata/ec2_sg.json`).
+`testdata/ec2_sg.json` is a CloudTrail event; `testdata/eks_audit.json` is an EKS audit event
+(`make local LOCAL_EVENT=eks_audit.json`). For the EKS fixture to produce a notification, a
+subscriber in the config must list `EKS` (or `*`) in its notifier `sources`. More fixtures can
+be added as JSON files in `testdata/` using the same shape CloudWatch Logs sends to Lambda.
 
 ## Deploy to AWS
 

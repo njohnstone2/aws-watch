@@ -80,3 +80,9 @@ variable "s3_config_content" {
   type        = string
   description = "S3 configuration content for the aws-watch lambda"
 }
+
+variable "eks_cluster_names" {
+  type        = list(string)
+  description = "EKS cluster names whose audit log events should be forwarded to the Lambda"
+  default     = []
+}
