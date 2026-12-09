@@ -40,10 +40,6 @@ type S3Client interface {
 	GetObject(ctx context.Context, params *s3.GetObjectInput, optFns ...func(*s3.Options)) (*s3.GetObjectOutput, error)
 }
 
-type ConfigClientInterface interface {
-	LoadConfig(ctx context.Context, bucket, filename string) (*AppConfig, error)
-}
-
 type ConfigClient struct {
 	client S3Client
 }
@@ -57,9 +53,6 @@ func NewConfigClient(ctx context.Context, region string) (*ConfigClient, error) 
 		return nil, err
 	}
 	client := s3.NewFromConfig(cfg)
-	if err != nil {
-		return nil, err
-	}
 
 	return &ConfigClient{
 		client: client,

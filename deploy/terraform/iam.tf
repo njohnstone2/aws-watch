@@ -57,20 +57,20 @@ resource "aws_iam_role_policy_attachment" "read_secrets" {
 
 resource "aws_iam_policy" "read_secrets" {
   name        = "${var.app_name}-read-secrets"
-  description = "Grants access to aws-watch secrets"
+  description = "Grants access to the aws-watch Slack token secret"
 
   policy = <<POLICY
 {
     "Version": "2012-10-17",
     "Statement": [
         {
-            "Sid": "ReadSecrets",
+            "Sid": "ReadSlackTokenSecret",
             "Effect": "Allow",
             "Action": [
                 "secretsmanager:GetSecretValue",
                 "secretsmanager:DescribeSecret"
             ],
-            "Resource": "arn:aws:secretsmanager:${var.aws_region}:${var.aws_account_id}:secret:*"
+            "Resource": "${aws_secretsmanager_secret.slack_token.arn}"
         }
     ]
 }

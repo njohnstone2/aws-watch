@@ -1,74 +1,50 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-type MockSecretsClient struct {
-	GetAwsSecretFunc  func(secretName string) (string, error)
-	GetAwsSecretsFunc func(secrets ...string) (map[string]string, error)
+type mockSecretsManagerClient struct {
+	getSecretValueFunc func(context.Context, *secretsmanager.GetSecretValueInput, ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
 }
 
-func (m MockSecretsClient) GetAwsSecret(secretName string) (string, error) {
-	return m.GetAwsSecretFunc(secretName)
+func (m *mockSecretsManagerClient) GetSecretValue(ctx context.Context, params *secretsmanager.GetSecretValueInput, optFns ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error) {
+	return m.getSecretValueFunc(ctx, params, optFns...)
 }
 
-func (m MockSecretsClient) GetAwsSecrets(secrets ...string) (map[string]string, error) {
-	return m.GetAwsSecretsFunc(secrets...)
-}
-
-const AWS_REGION = "us-east-1"
-
-func TestGetSecret(t *testing.T) {
-	t.Run("Retrieve a single secret from AWS SecretsManager", func(t *testing.T) {
-
-		secretsClient := &MockSecretsClient{
-			GetAwsSecretFunc: func(secrets string) (string, error) {
-				return "secretValue", nil
+func TestGetAwsSecret(t *testing.T) {
+	t.Run("returns the current secret value", func(t *testing.T) {
+		client := &SecretsClient{client: &mockSecretsManagerClient{
+			getSecretValueFunc: func(_ context.Context, params *secretsmanager.GetSecretValueInput, _ ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error) {
+				assert.Equal(t, "slack_token", aws.ToString(params.SecretId))
+				assert.Equal(t, "AWSCURRENT", aws.ToString(params.VersionStage))
+				return &secretsmanager.GetSecretValueOutput{SecretString: aws.String("xoxb-test")}, nil
 			},
-		}
+		}}
 
-		expected := "secretValue"
-		actual, err := secretsClient.GetAwsSecret("slack_token")
+		value, err := client.GetAwsSecret("slack_token")
 
-		assert.NoError(t, err)
-		assert.Equal(t, expected, actual)
+		require.NoError(t, err)
+		assert.Equal(t, "xoxb-test", value)
 	})
-}
 
-func TestBatchGetSecrets(t *testing.T) {
-	t.Run("Retrieve multiple secrets from AWS SecretsManager", func(t *testing.T) {
-
-		secretsClient := &MockSecretsClient{
-			GetAwsSecretsFunc: func(secrets ...string) (map[string]string, error) {
-				return map[string]string{
-					"slack_token": "abc",
-					"secret_a":    "def",
-					"secret_b":    "123",
-				}, nil
+	t.Run("returns the AWS error", func(t *testing.T) {
+		wantErr := errors.New("secret unavailable")
+		client := &SecretsClient{client: &mockSecretsManagerClient{
+			getSecretValueFunc: func(context.Context, *secretsmanager.GetSecretValueInput, ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error) {
+				return nil, wantErr
 			},
-		}
+		}}
 
-		secrets, err := secretsClient.GetAwsSecrets()
-		assert.NoError(t, err)
-		assert.Equal(t, 3, len(secrets))
-	})
-}
+		_, err := client.GetAwsSecret("slack_token")
 
-func TestSecretsError(t *testing.T) {
-	t.Run("Fetch Invalid Secret Name", func(t *testing.T) {
-		expected := errors.New("secret not found")
-		secretsClient := &MockSecretsClient{
-			GetAwsSecretFunc: func(string) (string, error) {
-				return "", expected
-			},
-		}
-
-		_, err := secretsClient.GetAwsSecret("invalid")
-
-		assert.ErrorIs(t, err, expected)
+		assert.ErrorIs(t, err, wantErr)
 	})
 }
