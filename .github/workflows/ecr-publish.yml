@@ -30,7 +30,6 @@ jobs:
 
     env:
       KO_DOCKER_REPO: public.ecr.aws/njohnstone2
-      KO_TAGS: ${{ github.ref_name == 'main' && 'latest' || github.ref_name }}
 
     steps:
       - name: Checkout repository
@@ -50,6 +49,14 @@ jobs:
         run: |
           aws ecr-public get-login-password --region us-east-1 |
             docker login --username AWS --password-stdin public.ecr.aws
+
+      - name: Set image tags
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            echo "KO_TAGS=latest,${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          else
+            echo "KO_TAGS=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          fi
 
       - name: Build and push container image
         run: make publish

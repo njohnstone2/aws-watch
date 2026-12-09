@@ -62,7 +62,7 @@
 | <a name="input_event_forwarding_source_region"></a> [event\_forwarding\_source\_region](#input\_event\_forwarding\_source\_region) | The source region for the event forwarding module | `string` | `"us-east-1"` | no |
 | <a name="input_event_forwarding_target_region"></a> [event\_forwarding\_target\_region](#input\_event\_forwarding\_target\_region) | The target region for the event forwarding module | `string` | `"ap-southeast-2"` | no |
 | <a name="input_events_cloudtrail_enabled"></a> [events\_cloudtrail\_enabled](#input\_events\_cloudtrail\_enabled) | Whether the cloudtrail management event resources should be created | `bool` | `false` | no |
-| <a name="input_image_repo"></a> [image\_repo](#input\_image\_repo) | Docker image repository name used on the lambda function (e.g. example/aws-watch) | `string` | `"b3g7u0g4"` | no |
+| <a name="input_image_repo"></a> [image\_repo](#input\_image\_repo) | Private ECR Repository URI | `string` | `"<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/aws-watch"` | no |
 | <a name="input_image_tag"></a> [image\_tag](#input\_image\_tag) | Docker image tag used on the lambda function | `string` | `"latest"` | no |
 | <a name="input_s3_config_content"></a> [s3\_config\_content](#input\_s3\_config\_content) | S3 configuration content for the aws-watch lambda | `string` | n/a | yes |
 | <a name="input_s3_config_filename"></a> [s3\_config\_filename](#input\_s3\_config\_filename) | S3 filename for aws-watch config | `string` | `"config.yaml"` | no |

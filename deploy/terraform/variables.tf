@@ -21,8 +21,8 @@ variable "cloudwatch_log_group_name" {
 
 variable "image_repo" {
   type        = string
-  description = "Docker image repository name used on the lambda function (e.g. example/aws-watch)"
-  default     = "b3g7u0g4"
+  description = "Private ECR Repository URI"
+  default     = "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/aws-watch"
 }
 
 variable "image_tag" {
