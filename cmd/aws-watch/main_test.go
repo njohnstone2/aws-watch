@@ -37,7 +37,7 @@ func TestSlackPost_NoAuth(t *testing.T) {
 	}))
 	defer server.Close()
 
-	message := buildMessage(cloudtrailEvent)
+	message := buildCloudTrailMessage(cloudtrailEvent)
 	err := slackPost("INVALID", "INVALID", message,
 		slack.OptionAPIURL(server.URL+"/"))
 
@@ -61,7 +61,7 @@ func TestSlackPost_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	message := buildMessage(cloudtrailEvent)
+	message := buildCloudTrailMessage(cloudtrailEvent)
 	err := slackPost("xoxb-test", "C1234567890", message,
 		slack.OptionAPIURL(server.URL+"/"))
 

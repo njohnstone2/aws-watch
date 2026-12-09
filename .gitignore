@@ -60,3 +60,7 @@ terraform.rc
 .env
 /aws-watch
 bin/
+
+dev/
+config/dev.yaml
+*.sh
