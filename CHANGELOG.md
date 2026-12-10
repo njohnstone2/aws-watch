@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.3.0] - 2026-12-10
+
+### Added
+
+- EKS audit event support: per-cluster CloudWatch Logs subscription filters for mutating audit verbs, scoped Lambda invoke permissions (`eks_cluster_names`), and a replay fixture at `testdata/eks_audit.json` (#3).
+- Subscriber configuration in S3 (`config/example.yaml`, `s3_config_content`) with per-subscriber notifiers and event-source filters. Channel IDs and Grafana webhook URLs live in this config (#3).
+- Grafana Oncall notifier alongside Slack, including message builders for CloudTrail and EKS events (#3).
+- S3 config bucket hardening: full public access block and default SSE-S3 encryption; IAM read policy scoped to the config object (#3).
+- Terraform-managed image seeding: the `bsquare-corp/skopeo2` provider copies `source_repository:image_tag` from Public ECR into the private `aws-watch` repository, and Lambda is pinned to the copied digest via `aws_ecr_image` (#15).
+- `lambda_architecture` variable (`x86_64` or `arm64`) matching the source image (#15).
+- CI publishes a moving `latest` plus a short-SHA tag on `main` and version tags on `v*` pushes (#15).
+- Go tests for the handler, config loader, Secrets Manager client, and Slack/Grafana message builders using mocks and `httptest` (#3, #12).
+
+### Changed
+
+- **BREAKING:** only `slack_token` remains in Secrets Manager; the `slack_channel_id` secret was removed and its IAM policy narrowed from `secret:*` to the token's ARN (#3).
+- The handler now routes each event to matching subscribers and notifiers, producing one notification per event per subscriber (#3).
+- Deployment is now a single `terraform apply`: Terraform creates the private ECR repository, copies the published image, and then creates Lambda. No Docker, Skopeo CLI, or manual image copy is required (#15).
+- The private ECR repository uses mutable tags so the moving `latest` tag can be refreshed; `force_delete` lets `terraform destroy` clear remaining images (#15).
+- ko is the only image builder; the SAM template and Dockerfile were removed. `make local` replays `testdata/*.json` through the Lambda Runtime Interface Emulator (#12).
+- CI validation is split into reusable `validate-app` and `validate-terraform` workflows; ECR publishing is gated on validation, with pinned actions and least-privilege OIDC permissions (#11).
+- `make check` now includes linting; the Makefile gained explicit build, publish, and local replay targets (#11, #12).
+- AWS provider upgraded to `~> 6.0`; `deploy/terraform/README.md` regenerated with `terraform-docs` (#9, #3, #15).
+
+### Removed
+
+- SAM template, `deploy/sam/` files, and Dockerfile (#12).
+- ECR pull-through cache rule and the `image_repo` / `create_ecr_pullthrough_cache` variables (#15).
+- `slack_channel_id` secret and its Terraform resource (#3).
+- Unused `GetAwsSecrets` / `BatchGetSecretValue` code
+
+### Fixed
+
+- README deployment steps renumbered after the manual image-copy step was removed (#15).
+
+## Migration notes
+
+- Move channel IDs from the removed `slack_channel_id` secret into each subscriber's `slack.channel-id` field in the S3 config.
+- Remove `image_repo` and `create_ecr_pullthrough_cache` from existing tfvars files.
+- Set `image_tag` to a version tag instead of `latest` if you want a pinned release rather than tracking the newest published image.

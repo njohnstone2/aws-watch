@@ -31,13 +31,13 @@ jobs:
         with:
           path: bin
           key: ${{ runner.os }}-tools-${{ hashFiles('Makefile') }}
-
-      - name: Lint workflows
-        run: make actionlint
-
+          
       - name: Install pinned dev tools
         run: make install-tools
-
+          
+      - name: Lint workflows
+        run: make actionlint
+          
       - name: Fmt Go Code
         run: make fmt-check
 
