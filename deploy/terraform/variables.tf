@@ -19,22 +19,27 @@ variable "cloudwatch_log_group_name" {
   description = "Cloudwatch log group containing cloudtrail events"
 }
 
-variable "image_repo" {
+variable "source_repository" {
   type        = string
-  description = "Private ECR Repository URI"
-  default     = "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/aws-watch"
+  description = "Public ECR repository to copy from, without a tag or the docker:// transport prefix"
+  default     = "public.ecr.aws/njohnstone2/aws-watch"
 }
 
 variable "image_tag" {
   type        = string
-  description = "Docker image tag used on the lambda function"
+  description = "Tag used for both the source image and the copied image in the private ECR repository; 'latest' tracks the newest published image"
   default     = "latest"
 }
 
-variable "create_ecr_pullthrough_cache" {
-  type        = bool
-  description = "Whether an ECR pull through cache should be created to track upstream project changes"
-  default     = true
+variable "lambda_architecture" {
+  type        = string
+  description = "Lambda architecture; must match the architecture of the source image"
+  default     = "x86_64"
+
+  validation {
+    condition     = contains(["x86_64", "arm64"], var.lambda_architecture)
+    error_message = "lambda_architecture must be either x86_64 or arm64."
+  }
 }
 
 # Quickstart Modules

@@ -9,14 +9,15 @@ A lambda function that monitors AWS Cloudtrail management events and publishes t
 ## Getting Started
 
 Terraform is the only deployment path. CI builds and publishes the container image to
-AWS Public ECR, but AWS Lambda cannot pull images from Public ECR directly: you must copy
-the image into the private `aws-watch` ECR repository that Terraform creates and point the
-Lambda at that repository.
+AWS Public ECR, but AWS Lambda cannot pull images from Public ECR directly. Terraform
+creates a private `aws-watch` ECR repository, copies the published image into it, and then
+creates the Lambda using that private image — all in one `terraform apply`.
 
-1. **Install the prerequisites.** You need Go 1.27+, AWS CLI v2, Docker,
-   [ko](https://ko.build/install/), and Terraform 1.6 or newer. Run `make install-tools`
-   to install the additional Go-based development tools (linters, vulncheck,
-   terraform-docs) into `bin/`.
+1. **Install the prerequisites.** You need Terraform 1.6 or newer and AWS credentials for
+   the deployment identity. Terraform installs the AWS and Skopeo2 providers during
+   `terraform init`; no Docker, Skopeo CLI, or image-copy scripts are required. Go 1.27+,
+   [ko](https://ko.build/install/), and Docker are only needed for local replay with
+   `make local` or for building images yourself.
 
 2. **Create the Slack bot.** Follow [docs/slack.md](docs/slack.md) to create an app with
    the `chat:write` scope, invite it to a channel, and record the bot token (starts with
@@ -24,9 +25,13 @@ Lambda at that repository.
 
 3. **Configure Terraform.** Copy `deploy/terraform/variables/example.tfvars` and set
    `aws_account_id`, `aws_region`, and `cloudwatch_log_group_name` for your account.
-   To use the private ECR repository, set `create_ecr_pullthrough_cache = false`, set
-   `image_repo` to `<account>.dkr.ecr.<region>.amazonaws.com/aws-watch`, and set
-   `image_tag` to the tag you will push in step 5. Enable the optional modules as needed:
+   By default `source_repository` points at the published Public ECR repository
+   (`public.ecr.aws/njohnstone2/aws-watch`) and `image_tag` is `latest`, used for both the
+   source and the copied private image. The private repository allows tag overwrites, so a
+   new upstream `latest` is copied on the next apply. Lambda is pinned to the copied image's
+   digest, so it is updated automatically when that digest changes. Set `image_tag` to a
+   version tag instead if you want to pin a specific release. `lambda_architecture` defaults
+   to `x86_64` and must match the source image. Enable the optional modules as needed:
    `events_cloudtrail_enabled = true` creates the multi-region CloudTrail trail and its
    CloudWatch Logs group, and `event_forwarding_enabled = true` forwards events from
    other regions (see [docs/region_event_forwarding.md](docs/region_event_forwarding.md)).
@@ -49,34 +54,29 @@ Lambda at that repository.
    `lifecycle { ignore_changes = [secret_string] }` rule to the `secret_version` resource
    so later applies do not restore the placeholder.
 
-5. **Create the private repository and copy the image.** Terraform creates the private
-   `aws-watch` repository (its URL is also exported as `aws_watch_ecr_repository_url`).
-   Create it first, then copy the CI-published image from Public ECR into it:
+5. **Deploy with Terraform.**
    ```bash
    cd deploy/terraform
    terraform init
-   terraform apply -target=aws_ecr_repository.aws_watch -var-file variables/<your>.tfvars
-
-   aws ecr get-login-password --region us-east-1 | \
-     docker login --username AWS --password-stdin public.ecr.aws
-   docker pull public.ecr.aws/njohnstone2/aws-watch:<tag>
-   aws ecr get-login-password --region <region> | \
-     docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
-   docker tag public.ecr.aws/njohnstone2/aws-watch:<tag> \
-     <account>.dkr.ecr.<region>.amazonaws.com/aws-watch:<tag>
-   docker push <account>.dkr.ecr.<region>.amazonaws.com/aws-watch:<tag>
-   ```
-   The private repository is immutable, so each new image needs a new tag (for example a
-   `v*` version tag or a git SHA); update `image_tag` in your tfvars to match.
-
-6. **Deploy with Terraform.**
-   ```bash
-   cd deploy/terraform
    terraform apply -var-file variables/<your>.tfvars
    ```
-   This creates the Lambda, its execution role, the CloudWatch Logs subscription filter
-   that forwards `Create*`/`Update*`/`Delete*` events, and the optional modules you
-   enabled.
+   Terraform creates the private `aws-watch` repository (its URL is exported as
+   `aws_watch_ecr_repository_url`), copies `source_repository:image_tag` into it under the same
+   tag, and resolves the copied image's digest. It then creates the Lambda, its execution role,
+   the CloudWatch Logs subscription filter that forwards `Create*`/`Update*`/`Delete*` events,
+   and the optional modules you enabled.
+
+   The deployment identity needs `ecr:GetAuthorizationToken` (account-wide), `ecr:DescribeImages`,
+   and, on the destination repository, `ecr:BatchCheckLayerAvailability`,
+   `ecr:InitiateLayerUpload`, `ecr:UploadLayerPart`, `ecr:CompleteLayerUpload`, and
+   `ecr:PutImage`. Lambda pulls the image using a repository policy on `lambda.amazonaws.com`;
+   if that policy is not declared explicitly, the deployment identity also needs
+   `ecr:GetRepositoryPolicy` and `ecr:SetRepositoryPolicy` so Lambda can add it automatically.
+   The Lambda execution role needs no ECR permissions.
+
+   Because `latest` moves, each new upstream publish is copied on the next apply and the
+   Lambda is updated to the new digest. `terraform destroy` removes the copied images and the
+   private repository (`force_delete = true`), so it is not blocked by remaining images.
 
 7. **Verify.** Run `make local` to replay a sample event through the Lambda Runtime
    Interface Emulator (see [Testing locally](#testing-locally)), then trigger a real
@@ -107,7 +107,9 @@ be added as JSON files in `testdata/` using the same shape CloudWatch Logs sends
 
 ## Deploy to AWS
 
-Terraform is the deployment path; CI builds and publishes the image to AWS Public ECR with ko:
+Terraform is the deployment path. CI builds and publishes images to AWS Public ECR with ko;
+Terraform copies the selected `source_repository:image_tag` into your private ECR and deploys
+Lambda from it:
 
 ```bash
 cd deploy/terraform

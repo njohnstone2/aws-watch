@@ -1,12 +1,9 @@
-resource "aws_ecr_pull_through_cache_rule" "ecr_public" {
-  count                 = var.create_ecr_pullthrough_cache ? 1 : 0
-  ecr_repository_prefix = "ecr-public"
-  upstream_registry_url = "public.ecr.aws"
-}
+data "aws_ecr_authorization_token" "destination" {}
 
 resource "aws_ecr_repository" "aws_watch" {
   name                 = "aws-watch"
-  image_tag_mutability = "IMMUTABLE"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
 
   image_scanning_configuration {
     scan_on_push = true
@@ -19,6 +16,26 @@ resource "aws_ecr_repository" "aws_watch" {
   tags = {
     Name = "aws-watch"
   }
+}
+
+resource "skopeo2_copy" "image" {
+  source_image      = "docker://${var.source_repository}:${var.image_tag}"
+  destination_image = "docker://${aws_ecr_repository.aws_watch.repository_url}:${var.image_tag}"
+
+  insecure         = false
+  preserve_digests = true
+  retries          = 3
+  retry_delay      = 10
+  keep_image       = true
+
+  depends_on = [aws_ecr_repository.aws_watch]
+}
+
+data "aws_ecr_image" "copied" {
+  repository_name = aws_ecr_repository.aws_watch.name
+  image_tag       = var.image_tag
+
+  depends_on = [skopeo2_copy.image]
 }
 
 resource "aws_ecr_lifecycle_policy" "aws_watch" {

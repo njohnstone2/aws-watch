@@ -4,8 +4,11 @@ resource "aws_lambda_function" "main" {
   timeout       = "360"
   memory_size   = "128"
 
-  package_type = "Image"
-  image_uri    = var.create_ecr_pullthrough_cache ? "${var.aws_account_id}.dkr.ecr.${var.aws_region}.amazonaws.com/ecr-public/${var.image_repo}/${var.app_name}:${var.image_tag}" : "${var.image_repo}:${var.image_tag}"
+  package_type  = "Image"
+  image_uri     = data.aws_ecr_image.copied.image_uri
+  architectures = [var.lambda_architecture]
+
+  depends_on = [skopeo2_copy.image]
 
   environment {
     variables = {

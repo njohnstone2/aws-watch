@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    skopeo2 = {
+      source  = "bsquare-corp/skopeo2"
+      version = "1.3.0"
+    }
   }
 }
 
@@ -18,5 +22,12 @@ provider "aws" {
       ManagedBy   = "Terraform"
       Project     = "aws-watch"
     }
+  }
+}
+
+provider "skopeo2" {
+  destination {
+    login_username = data.aws_ecr_authorization_token.destination.user_name
+    login_password = data.aws_ecr_authorization_token.destination.password
   }
 }

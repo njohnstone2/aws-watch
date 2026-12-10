@@ -1,10 +1,34 @@
 # This file is maintained automatically by "terraform init".
 # Manual edits may be lost in future updates.
 
+provider "registry.terraform.io/bsquare-corp/skopeo2" {
+  version     = "1.3.0"
+  constraints = "1.3.0"
+  hashes = [
+    "h1:c26FhRV9+FVDBKnUFqfuaKL20nH0jxZyiLe6DY36KDY=",
+    "h1:xMoQhanMHDFj1cSBje/fpaRE2ong3Q34gCC/fM10CyM=",
+    "zh:010399162af62f45f15cf1dcab764aada22e03780136bb6bcfcff22766358de0",
+    "zh:04457a941e3938ac0cf7143912197436c32a88c189d4b5b740af175cd21a0cff",
+    "zh:19f4e39d8ba6570ce0f23541a46e38e0830d465b78b485e849edcebf8d300b3a",
+    "zh:1d0f6729a37c80d5f62a161b8093a98b5a1b985de056bcdb4f2f3e86cba1b85a",
+    "zh:2397c5db772e39b197616e0df24cff6036c4c1270769110c5673a5ec5576e583",
+    "zh:40e84804397fcb13aa67a4506aad3ae776a66a576a6afe8609747822e0c9bf99",
+    "zh:4f024044c36af5c06a4af8da98c575b9e26ce365884b22c32027f80e1c673749",
+    "zh:609f8fbea12441d743d2a3ca73263485e5db9d7805f3ab0a32afa62fd3a694f0",
+    "zh:b357f7be78a03bbab3362237fc2bd0e1d89eb7297d02f1acd376c2d53ab1125a",
+    "zh:b8629d8a543b819335e3205ad2b7c52760b6b660e9d9de43db44a11388a4d00e",
+    "zh:c31ef15cd2b701634376c70948a1467b7b0f9057c64ee2ab8dd4a44966049450",
+    "zh:f12f3ac2ebb13f3c3fe2e34065b5e9a5194781f86a5de8229fa8bf003db4f187",
+    "zh:f569b65999264a9416862bca5cd2a6177d94ccb0424f3a4ef424428912b9cb3c",
+    "zh:f83eb321ea0187d321f385f3308fc143cc16de2e80fd49a8ac693e5ccfe779de",
+  ]
+}
+
 provider "registry.terraform.io/hashicorp/aws" {
   version     = "6.75.0"
   constraints = "~> 6.0"
   hashes = [
+    "h1:/FPftqWq3R9DtdAAJ4i5E9xT6H8i1VIrvueU4alm0EY=",
     "h1:Pe5Gi5kqiPJT+iyswyufgK/KgH6GMYw4avtaEwERMwU=",
     "zh:116da9e475b3ea531f3bece1554acd8cd0ef3818df67101306be80873d835d7e",
     "zh:1225d42b18586a681f8d87f0c2e5ec20c3af2c2baf6be0460ad8a01dab333563",
@@ -29,6 +53,7 @@ provider "registry.terraform.io/hashicorp/random" {
   version = "3.9.1"
   hashes = [
     "h1:PlW+UZ4EElQF3NQwf41KQwavFujab3Czc51zu9dyVM8=",
+    "h1:g40qr7yDmIpaur4SsK5BcOda3HSo1RJ6zHVMqN4EJ+0=",
     "zh:05f4734c1f0be840b711b3eff259ebc5fca436784c728955b1678078466f48d7",
     "zh:0b91bf19371d012434eba1deeb6aab77158def9b39601dcbd94450b3974a2a26",
     "zh:0ee6eacd47ec00183d55d726a4b6c4ce951a199f944bf22f1aa58392ebdfa7a2",
