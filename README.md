@@ -78,7 +78,7 @@ creates the Lambda using that private image — all in one `terraform apply`.
    Lambda is updated to the new digest. `terraform destroy` removes the copied images and the
    private repository (`force_delete = true`), so it is not blocked by remaining images.
 
-7. **Verify.** Run `make local` to replay a sample event through the Lambda Runtime
+6. **Verify.** Run `make local` to replay a sample event through the Lambda Runtime
    Interface Emulator (see [Testing locally](#testing-locally)), then trigger a real
    management event to confirm the message appears in Slack.
 
