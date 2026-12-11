@@ -34,4 +34,4 @@ require (
 
 module github.com/njohnstone2/aws-watch
 
-go 1.27
+go 1.27.5
