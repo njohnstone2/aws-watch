@@ -1,0 +1,11 @@
+# Copy this file to backend_override.tf (ignored by git) to store Terraform state in S3.
+# Supply bucket and region via -backend-config=variables/backend.tfvars
+# (see docs/terraform-backend.md).
+#
+terraform {
+  backend "s3" {
+    key          = "aws-watch/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

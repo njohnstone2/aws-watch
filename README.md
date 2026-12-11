@@ -60,6 +60,9 @@ creates the Lambda using that private image — all in one `terraform apply`.
    terraform init
    terraform apply -var-file variables/<your>.tfvars
    ```
+   By default, Terraform stores state locally. To use an S3 remote backend instead, see
+   [docs/terraform-backend.md](docs/terraform-backend.md).
+
    Terraform creates the private `aws-watch` repository (its URL is exported as
    `aws_watch_ecr_repository_url`), copies `source_repository:image_tag` into it under the same
    tag, and resolves the copied image's digest. It then creates the Lambda, its execution role,
