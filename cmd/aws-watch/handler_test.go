@@ -19,6 +19,7 @@ import (
 )
 
 type slackCall struct {
+	token   string
 	channel string
 	blocks  string
 }
@@ -37,12 +38,13 @@ func (f *fakeSecretProvider) GetAwsSecret(ctx context.Context, name string) (str
 	return f.value, nil
 }
 
-func slackClientForTest(t *testing.T, calls *[]slackCall, response string) *slack.Client {
+func slackClientFactoryForTest(t *testing.T, calls *[]slackCall, response string) func(token string) slackPoster {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPost, r.Method)
 		assert.NoError(t, r.ParseForm())
 		*calls = append(*calls, slackCall{
+			token:   r.Form.Get("token"),
 			channel: r.Form.Get("channel"),
 			blocks:  r.Form.Get("blocks"),
 		})
@@ -51,26 +53,18 @@ func slackClientForTest(t *testing.T, calls *[]slackCall, response string) *slac
 	}))
 	t.Cleanup(server.Close)
 
-	return slack.New("xoxb-test", slack.OptionAPIURL(server.URL+"/"))
+	return func(token string) slackPoster {
+		return slack.New(token, slack.OptionAPIURL(server.URL+"/"))
+	}
 }
 
-func invokeHandler(secrets secretProvider, poster slackPoster, event events.CloudwatchLogsEvent) error {
+func invokeHandler(config configProvider, secrets secretProvider, newSlack func(token string) slackPoster, event events.CloudwatchLogsEvent) error {
 	deps := handlerDeps{
-		secrets: secrets,
-		newSlack: func(token string) slackPoster {
-			return poster
-		},
+		config:   config,
+		secrets:  secrets,
+		newSlack: newSlack,
 	}
 	return deps.handle(context.Background(), event)
-}
-
-func useFakeConfig(t *testing.T, provider configProvider, initErr error) {
-	t.Helper()
-	original := newConfigProvider
-	newConfigProvider = func(context.Context, string) (configProvider, error) {
-		return provider, initErr
-	}
-	t.Cleanup(func() { newConfigProvider = original })
 }
 
 func captureLogOutput(t *testing.T) *bytes.Buffer {
@@ -109,34 +103,18 @@ func testEvent(t *testing.T) events.CloudwatchLogsEvent {
 	return event
 }
 
-func TestHandler_ConfigInitFailure(t *testing.T) {
-	initErr := errors.New("s3 unavailable")
-	useFakeConfig(t, nil, initErr)
-	secrets := &fakeSecretProvider{}
-	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":true}`)
-
-	err := invokeHandler(secrets, client, events.CloudwatchLogsEvent{})
-
-	require.Error(t, err)
-	assert.ErrorIs(t, err, initErr)
-	assert.ErrorContains(t, err, "init config client")
-	assert.Empty(t, secrets.calls)
-	assert.Empty(t, *slackCalls)
-}
-
 func TestHandler_ConfigLoadFailure(t *testing.T) {
 	loadErr := errors.New("config not found")
-	useFakeConfig(t, &MockConfigClient{
+	config := &MockConfigClient{
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return nil, loadErr
 		},
-	}, nil)
+	}
 	secrets := &fakeSecretProvider{}
 	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":true}`)
+	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":true}`)
 
-	err := invokeHandler(secrets, client, events.CloudwatchLogsEvent{})
+	err := invokeHandler(config, secrets, newSlack, events.CloudwatchLogsEvent{})
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, loadErr)
@@ -146,16 +124,16 @@ func TestHandler_ConfigLoadFailure(t *testing.T) {
 }
 
 func TestHandler_NoSubscribers(t *testing.T) {
-	useFakeConfig(t, &MockConfigClient{
+	config := &MockConfigClient{
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{}, nil
 		},
-	}, nil)
+	}
 	secrets := &fakeSecretProvider{}
 	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":true}`)
+	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":true}`)
 
-	err := invokeHandler(secrets, client, events.CloudwatchLogsEvent{})
+	err := invokeHandler(config, secrets, newSlack, events.CloudwatchLogsEvent{})
 
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "one or more subscribers")
@@ -165,12 +143,11 @@ func TestHandler_NoSubscribers(t *testing.T) {
 
 func TestHandler_TokenSecretFailure(t *testing.T) {
 	errToken := errors.New("token secret unavailable")
-	useFakeConfig(t, slackSubscriber("C1234567890"), nil)
 	secrets := &fakeSecretProvider{err: errToken}
 	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":true}`)
+	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":true}`)
 
-	err := invokeHandler(secrets, client, events.CloudwatchLogsEvent{})
+	err := invokeHandler(slackSubscriber("C1234567890"), secrets, newSlack, events.CloudwatchLogsEvent{})
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, errToken)
@@ -180,39 +157,38 @@ func TestHandler_TokenSecretFailure(t *testing.T) {
 }
 
 func TestHandler_ParseFailurePostsNothing(t *testing.T) {
-	t.Setenv("LOG_LEVEL", "DEBUG")
-	useFakeConfig(t, slackSubscriber("C-config-channel"), nil)
-	secrets := &fakeSecretProvider{}
+	setLogger("DEBUG")
+	secrets := &fakeSecretProvider{value: "xoxb-super-secret-token"}
 	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":true}`)
+	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":true}`)
 	logs := captureLogOutput(t)
 
-	err := invokeHandler(secrets, client, events.CloudwatchLogsEvent{
+	err := invokeHandler(slackSubscriber("C-config-channel"), secrets, newSlack, events.CloudwatchLogsEvent{
 		AWSLogs: events.CloudwatchLogsRawData{Data: "not-base64"},
 	})
 
 	require.Error(t, err)
-	assert.Contains(t, logs.String(), "failed_to_parse_event")
+	output := logs.String()
+	assert.NotContains(t, output, "xoxb-super-secret-token")
+	assert.Contains(t, output, "failed_to_parse_event")
 	assert.Equal(t, []string{secret_slack_token}, secrets.calls)
 	assert.Empty(t, *slackCalls)
 }
 
 func TestHandler_SlackPostFailureIsNonFatal(t *testing.T) {
-	useFakeConfig(t, slackSubscriber("C-config-channel"), nil)
 	secrets := &fakeSecretProvider{value: "xoxb-test"}
 	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":false,"error":"invalid_auth"}`)
+	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":false,"error":"invalid_auth"}`)
 
-	require.NoError(t, invokeHandler(secrets, client, testEvent(t)))
+	require.NoError(t, invokeHandler(slackSubscriber("C-config-channel"), secrets, newSlack, testEvent(t)))
 	require.Len(t, *slackCalls, 1)
 	assert.Equal(t, []string{secret_slack_token}, secrets.calls)
 }
 
 func TestHandler_EKSFixture(t *testing.T) {
-	useFakeConfig(t, slackSubscriber("C-config-channel"), nil)
 	secrets := &fakeSecretProvider{value: "xoxb-test"}
 	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":true}`)
+	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":true}`)
 
 	data, err := os.ReadFile("../../testdata/eks_audit.json")
 	require.NoError(t, err)
@@ -224,22 +200,23 @@ func TestHandler_EKSFixture(t *testing.T) {
 	assert.True(t, strings.HasPrefix(parsed.LogStream, cloudwatch_eks_audit_log_prefix))
 	assert.Equal(t, "/aws/eks/example-eks/cluster", parsed.LogGroup)
 
-	require.NoError(t, invokeHandler(secrets, client, event))
+	require.NoError(t, invokeHandler(slackSubscriber("C-config-channel"), secrets, newSlack, event))
 	require.Len(t, *slackCalls, 1)
+	assert.Equal(t, "xoxb-test", (*slackCalls)[0].token)
 	assert.Equal(t, "C-config-channel", (*slackCalls)[0].channel)
 	assert.NotEmpty(t, (*slackCalls)[0].blocks)
 	assert.Equal(t, []string{secret_slack_token}, secrets.calls)
 }
 
 func TestHandler_PostsMessageWithConfigChannel(t *testing.T) {
-	useFakeConfig(t, slackSubscriber("C-config-channel"), nil)
 	secrets := &fakeSecretProvider{value: "xoxb-test"}
 	slackCalls := &[]slackCall{}
-	client := slackClientForTest(t, slackCalls, `{"ok":true}`)
+	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":true}`)
 
-	require.NoError(t, invokeHandler(secrets, client, testEvent(t)))
+	require.NoError(t, invokeHandler(slackSubscriber("C-config-channel"), secrets, newSlack, testEvent(t)))
 
 	require.Len(t, *slackCalls, 1)
+	assert.Equal(t, "xoxb-test", (*slackCalls)[0].token)
 	assert.Equal(t, "C-config-channel", (*slackCalls)[0].channel)
 	assert.NotEmpty(t, (*slackCalls)[0].blocks)
 	// The token is read once per invocation; the channel comes from the subscriber config.

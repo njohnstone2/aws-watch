@@ -53,7 +53,8 @@ aws s3api put-bucket-encryption --bucket "$BUCKET" \
 The deployment identity needs the following permissions on the state bucket (in addition to the application permissions):
 
 - `s3:ListBucket` on `arn:aws:s3:::<bucket>`
-- `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate` and `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate.tflock`
+- `s3:GetObject`, `s3:PutObject` on `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate`
+- `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate.tflock`
 
 ## Switching Back to Local State
 
