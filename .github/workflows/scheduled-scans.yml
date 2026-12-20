@@ -1,0 +1,65 @@
+name: Scheduled security scans
+
+# A published image or dependency can become vulnerable long after the
+# push-time gates last ran, so re-scan the default branch daily.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Rescan published image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Scan public ECR image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: public.ecr.aws/njohnstone2/aws-watch:latest
+          vuln-type: os,library
+          hide-progress: true
+          ignore-unfixed: true
+          severity: CRITICAL
+          exit-code: "1"
+
+  go-deps:
+    name: Rescan Go dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Cache dev tools
+        uses: actions/cache@v6
+        with:
+          path: bin
+          key: ${{ runner.os }}-tools-${{ hashFiles('Makefile') }}
+
+      - name: Install pinned dev tools
+        run: make install-tools
+
+      - name: Vulncheck Go Code
+        run: make vulncheck

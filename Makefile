@@ -37,7 +37,7 @@ S3_FILENAME ?= config.yaml
 # otherwise the selected profile from ~/.aws (including its SSO cache).
 LOCAL_CREDENTIALS ?= $(if $(AWS_ACCESS_KEY_ID),-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY $(if $(AWS_SESSION_TOKEN),-e AWS_SESSION_TOKEN),-v "$(HOME)/.aws:/root/.aws:ro" -e AWS_PROFILE=$(or $(AWS_PROFILE),default))
 
-.PHONY: help fmt fmt-check vet lint test test-race test-cover vulncheck check ci \
+.PHONY: help fmt fmt-check mod-verify mod-tidy-check vet lint test test-race test-cover vulncheck check ci \
         build publish local clean tf-fmt tf-fmt-check tf-validate \
         tf-docs actionlint verify install-tools \
         security security-secrets security-iac security-image install-security-tools
@@ -53,6 +53,12 @@ fmt-check: ## Fail if Go source needs formatting
 	@files=$$(gofmt -l .); \
 	if [ -n "$$files" ]; then echo "gofmt needed:"; echo "$$files"; exit 1; fi
 
+mod-verify: ## Verify downloaded modules against go.sum
+	$(GO) mod verify
+
+mod-tidy-check: ## Fail if go.mod/go.sum need tidying
+	$(GO) mod tidy -diff
+
 vet: ## go vet
 	$(GO) vet ./...
 
@@ -66,7 +72,7 @@ test-cover: ## Coverage report
 	$(GO) test -coverprofile=coverage.out $(TEST_SUITE)
 	$(GO) tool cover -func=coverage.out | tail -1
 
-check: fmt-check vet test test-race vulncheck lint ## Local Go gate
+check: fmt-check mod-verify mod-tidy-check vet test test-race vulncheck lint ## Local Go gate
 ci: check build ## Mirror of the CI validate job
 
 build: ## Build image locally with ko
@@ -126,14 +132,14 @@ actionlint: ## Lint workflows
 
 security: security-secrets security-iac security-image ## Run all local security scans
 
-security-secrets: $(TOOLS_DIR)/gitleaks ## Scan git history for secrets
+security-secrets: ## Scan git history for secrets
 	$(TOOLS_DIR)/gitleaks detect --source . --redact --no-banner
 
-security-iac: $(TOOLS_DIR)/trivy ## Scan Terraform for misconfigurations
+security-iac: ## Scan Terraform for misconfigurations
 	$(TOOLS_DIR)/trivy config --quiet --severity CRITICAL,HIGH \
 		--exit-code 1 --ignorefile .trivyignore $(TF_DIR)
 
-security-image: $(TOOLS_DIR)/trivy ## Scan built image for critical vulnerabilities
+security-image: ## Scan built image for critical vulnerabilities
 	$(MAKE) build KO_TAGS=$(SCAN_TAG)
 	$(TOOLS_DIR)/trivy image --quiet --severity CRITICAL --ignore-unfixed \
 		--exit-code 1 $(LOCAL_SCAN_IMAGE)

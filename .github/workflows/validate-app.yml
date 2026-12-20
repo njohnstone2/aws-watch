@@ -9,10 +9,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     name: Test, lint, and build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -42,6 +47,12 @@ jobs:
 
       - name: Fmt Go Code
         run: make fmt-check
+
+      - name: Verify Go modules
+        run: make mod-verify
+
+      - name: Check go.mod/go.sum are tidy
+        run: make mod-tidy-check
 
       - name: Lint Go Code
         run: make lint

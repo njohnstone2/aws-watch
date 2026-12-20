@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate-app:
     name: Validate app
@@ -28,6 +32,7 @@ jobs:
     if: github.event_name == 'push'
     needs: [validate-app, validate-terraform, validate-security]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
@@ -107,3 +112,13 @@ jobs:
           subject-name: ${{ steps.image.outputs.subject-name }}
           subject-digest: ${{ steps.image.outputs.subject-digest }}
           push-to-registry: false
+
+      # Fail the publish if signing/verification did not actually work.
+      - name: Verify build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify \
+            "oci://${{ env.KO_DOCKER_REPO }}@${{ steps.image.outputs.subject-digest }}" \
+            --owner "${{ github.repository_owner }}" \
+            --signer-repo "${{ github.repository }}"

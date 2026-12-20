@@ -4,16 +4,29 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- CI security gate: a reusable `security.yml` runs gitleaks over full git history and Trivy Terraform misconfiguration scans, and ECR publishing is now gated on it alongside app and Terraform validation.
+- Container image supply chain: the ko-built image is Trivy-scanned for CRITICAL vulnerabilities before publish, a signed SLSA build-provenance attestation is generated from the published digest, and `gh attestation verify` confirms it immediately. `make publish` records the digest via `--image-refs`.
+- PR dependency-review check (fails on high-severity dependency additions) and Dependabot config for Go modules, GitHub Actions, and Terraform root and module directories.
+- Daily scheduled scans of the published `:latest` image and Go dependencies (`govulncheck`), with manual dispatch.
+- `make security` runs secret, IaC, and image scans locally with pinned gitleaks/trivy binaries (`make install-security-tools`).
+- `.trivyignore` records two reviewed, time-boxed exceptions: mutable ECR tags required by the `latest` tag and private mirror re-sync, and SSE-S3 encryption of the config bucket.
+
 ### Changed
 
 - The handler receives dependencies and configuration through a `handlerDeps.handle` method instead of package-level function seams: the S3 config client and Secrets Manager client are created at startup, and one Slack client is built from the token fetched for each invocation. Environment variables and logger setup (`setLogger`) are read once in `main()` before client initialization so startup failures emit JSON logs, with `bucketName` and `filename` passed via `handlerDeps`. The Lambda invocation context is threaded into S3, Secrets Manager, and Slack calls.
 - `NewSecretsClient` returns an error instead of calling `log.Fatal`. Startup failures (including `NewConfigClient` and `NewSecretsClient`) exit in `main()`; request-path failures are returned from the handler.
 - Minimum Go version raised to 1.27.5 to resolve standard library vulnerability findings.
 - No Slack auth retry or backoff logic was added; failed notifications remain logged and non-fatal. There are no infrastructure, IAM, ECR, timeout, or variable changes.
+- `make check` and the app validation job now include the race detector and module integrity checks (`go mod verify` and `go mod tidy -diff`).
+- Workflows use floating action refs so patches arrive automatically, with concurrency groups, per-job timeouts, and `persist-credentials: false` on every checkout.
+- The image vulnerability gate targets CRITICAL only: the AWS-managed AL2023 base image currently reports HIGH findings, which remain visible in job logs and via ECR scan-on-push. Tighten the gate once that base image is refreshed.
 
 ### Removed
 
 - The package-level `newConfigProvider`, `newSecretProvider`, and `postSlack` test seams (along with `useFakeConfig` and `TestHandler_ConfigInitFailure`, since S3 client init now runs in `main()`). Tests now inject fakes and use `httptest` for Slack posts.
+- The unused `.github/actions/authenticate-aws` composite action.
 
 ## [0.3.0] - 2026-12-10
 
