@@ -1,0 +1,25 @@
+name: Dependency review
+
+# Blocks PRs that introduce vulnerable dependencies. Complements Dependabot
+# alerts (existing deps) and govulncheck (reachable deps in the current tree).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Review dependency changes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Dependency review
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

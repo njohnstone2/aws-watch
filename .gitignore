@@ -14,6 +14,9 @@
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
 
+# Image references written by `ko build --image-refs`
+image-refs.txt
+
 # Dependency directories (remove the comment below to include it)
 # vendor/
 

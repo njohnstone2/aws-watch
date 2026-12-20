@@ -12,15 +12,20 @@ GOLANGCI_LINT_VERSION ?= v2.15.0
 GOVULNCHECK_VERSION ?= v1.10.0
 ACTIONLINT_VERSION ?= v1.7.12
 TERRAFORM_DOCS_VERSION ?= v0.25.1
+GITLEAKS_VERSION ?= v8.30.1
+TRIVY_VERSION ?= v0.77.0
 
 AWS_REGION ?= us-east-1
 AWS_ACCOUNT_ID ?= $(shell aws sts get-caller-identity --query Account --output text)
 KO_DOCKER_REPO ?= $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com/njohnstone2
 KO_DEFAULTBASEIMAGE ?= public.ecr.aws/lambda/provided:al2023
 KO_TAGS ?= $(shell git rev-parse --short HEAD)
+IMAGE_REFS ?= $(CURDIR)/image-refs.txt
 TEST_SUITE ?= ./...
 
 LOCAL_IMAGE ?= ko.local/aws-watch:$(KO_TAGS)
+SCAN_TAG ?= security-scan
+LOCAL_SCAN_IMAGE ?= ko.local/aws-watch:$(SCAN_TAG)
 LOCAL_EVENT ?= ec2_sg.json
 LOCAL_EVENTS_DIR ?= $(CURDIR)/testdata
 LOCAL_REGION ?= $(AWS_REGION)
@@ -34,7 +39,8 @@ LOCAL_CREDENTIALS ?= $(if $(AWS_ACCESS_KEY_ID),-e AWS_ACCESS_KEY_ID -e AWS_SECRE
 
 .PHONY: help fmt fmt-check vet lint test test-race test-cover vulncheck check ci \
         build publish local clean tf-fmt tf-fmt-check tf-validate \
-        tf-docs actionlint verify install-tools
+        tf-docs actionlint verify install-tools \
+        security security-secrets security-iac security-image install-security-tools
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -60,7 +66,7 @@ test-cover: ## Coverage report
 	$(GO) test -coverprofile=coverage.out $(TEST_SUITE)
 	$(GO) tool cover -func=coverage.out | tail -1
 
-check: fmt-check vet test vulncheck lint ## Local Go gate
+check: fmt-check vet test test-race vulncheck lint ## Local Go gate
 ci: check build ## Mirror of the CI validate job
 
 build: ## Build image locally with ko
@@ -72,7 +78,7 @@ publish: ## Build and push image (override KO_TAGS for releases)
 	GOFLAGS="$(GOFLAGS)" \
 	KO_DOCKER_REPO="$(KO_DOCKER_REPO)" \
 	KO_DEFAULTBASEIMAGE="$(KO_DEFAULTBASEIMAGE)" \
-		$(KO) build -B $(CMD) -t $(KO_TAGS)
+		$(KO) build -B $(CMD) -t $(KO_TAGS) --image-refs=$(IMAGE_REFS)
 
 # Runs the real handler through the RIE that ships in provided:al2023
 local: build ## Replay a test event with real secrets + Slack
@@ -117,6 +123,25 @@ lint:
 
 actionlint: ## Lint workflows
 	$(TOOLS_DIR)/actionlint .github/workflows/*.yml
+
+security: security-secrets security-iac security-image ## Run all local security scans
+
+security-secrets: $(TOOLS_DIR)/gitleaks ## Scan git history for secrets
+	$(TOOLS_DIR)/gitleaks detect --source . --redact --no-banner
+
+security-iac: $(TOOLS_DIR)/trivy ## Scan Terraform for misconfigurations
+	$(TOOLS_DIR)/trivy config --quiet --severity CRITICAL,HIGH \
+		--exit-code 1 --ignorefile .trivyignore $(TF_DIR)
+
+security-image: $(TOOLS_DIR)/trivy ## Scan built image for critical vulnerabilities
+	$(MAKE) build KO_TAGS=$(SCAN_TAG)
+	$(TOOLS_DIR)/trivy image --quiet --severity CRITICAL --ignore-unfixed \
+		--exit-code 1 $(LOCAL_SCAN_IMAGE)
+
+install-security-tools: ## Install local security scan tools
+	mkdir -p $(TOOLS_DIR)
+	CGO_ENABLED=0 GOBIN=$(TOOLS_DIR) go install github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION)
+	CGO_ENABLED=0 GOBIN=$(TOOLS_DIR) go install github.com/aquasecurity/trivy/cmd/trivy@$(TRIVY_VERSION)
 
 install-tools: ## Install Go-based dev tools
 	mkdir -p $(TOOLS_DIR)

@@ -1,9 +1,0 @@
-name: AuthenticateAWS
-description: 'Authenticates against the AWS account with OIDC'
-runs:
-  using: "composite"
-  steps:
-    - uses: aws-actions/configure-aws-credentials@v6
-      with:
-        role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github
-        aws-region: us-east-1

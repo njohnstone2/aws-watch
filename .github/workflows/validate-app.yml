@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Go
         uses: actions/setup-go@v7
@@ -31,13 +33,13 @@ jobs:
         with:
           path: bin
           key: ${{ runner.os }}-tools-${{ hashFiles('Makefile') }}
-          
+
       - name: Install pinned dev tools
         run: make install-tools
-          
+
       - name: Lint workflows
         run: make actionlint
-          
+
       - name: Fmt Go Code
         run: make fmt-check
 
@@ -49,6 +51,9 @@ jobs:
 
       - name: Test Go Code
         run: make test
+
+      - name: Test Go Code with race detector
+        run: make test-race
 
       - name: Vulncheck Go Code
         run: make vulncheck
