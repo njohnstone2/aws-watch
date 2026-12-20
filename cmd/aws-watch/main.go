@@ -27,36 +27,21 @@ type slackPoster interface {
 	PostMessageContext(ctx context.Context, channelID string, options ...slack.MsgOption) (string, string, error)
 }
 
-var newConfigProvider = func(ctx context.Context, region string) (configProvider, error) {
-	return NewConfigClient(ctx, region)
-}
-
 type handlerDeps struct {
-	secrets  secretProvider
-	newSlack func(token string) slackPoster
+	config     configProvider
+	secrets    secretProvider
+	newSlack   func(token string) slackPoster
+	bucketName string
+	filename   string
 }
 
 func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEvent) error {
-	LOG_LEVEL := os.Getenv("LOG_LEVEL")
-	AWS_REGION := os.Getenv("REGION")
-	S3_BUCKET_NAME := os.Getenv("S3_BUCKET_NAME")
-	S3_FILENAME := os.Getenv("S3_FILENAME")
-	setLogger(LOG_LEVEL)
-
 	log.WithFields(log.Fields{
-		"data":       request.AWSLogs.Data,
-		"log_level":  LOG_LEVEL,
-		"aws_region": AWS_REGION,
-	}).Info("inputs")
+		"data": request.AWSLogs.Data,
+	}).Debug("payload")
 
 	// Load Subscriber Configuration
-	configClient, err := newConfigProvider(ctx, AWS_REGION)
-	if err != nil {
-		log.WithError(err).Error("failed_to_init_s3_client")
-		return fmt.Errorf("init config client: %w", err)
-	}
-
-	c, cErr := configClient.LoadConfig(ctx, S3_BUCKET_NAME, S3_FILENAME)
+	c, cErr := d.config.LoadConfig(ctx, d.bucketName, d.filename)
 	if cErr != nil {
 		log.WithError(cErr).Error("failed_to_load_config")
 		return fmt.Errorf("load config: %w", cErr)
@@ -183,19 +168,36 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 }
 
 func main() {
-	ctx := context.Background()
-	region := os.Getenv("REGION")
+	LOG_LEVEL := os.Getenv("LOG_LEVEL")
+	AWS_REGION := os.Getenv("REGION")
+	S3_BUCKET_NAME := os.Getenv("S3_BUCKET_NAME")
+	S3_FILENAME := os.Getenv("S3_FILENAME")
+	setLogger(LOG_LEVEL)
 
-	secretsClient, err := NewSecretsClient(ctx, region)
+	log.WithFields(log.Fields{
+		"log_level":  LOG_LEVEL,
+		"aws_region": AWS_REGION,
+	}).Info("inputs")
+	ctx := context.Background()
+
+	configClient, err := NewConfigClient(ctx, AWS_REGION)
 	if err != nil {
-		log.Fatalf("failed_to_init_secrets_client: %v", err)
+		log.WithError(err).Fatal("failed_to_init_s3_client")
+	}
+
+	secretsClient, err := NewSecretsClient(ctx, AWS_REGION)
+	if err != nil {
+		log.WithError(err).Fatal("failed_to_init_secrets_client")
 	}
 
 	deps := handlerDeps{
+		config:  configClient,
 		secrets: secretsClient,
 		newSlack: func(token string) slackPoster {
 			return slack.New(token)
 		},
+		bucketName: S3_BUCKET_NAME,
+		filename:   S3_FILENAME,
 	}
 	lambda.Start(deps.handle)
 }

@@ -6,14 +6,14 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Changed
 
-- The handler receives dependencies through a `handlerDeps.handle` method instead of package-level function seams: the Secrets Manager client is created at startup, and one Slack client is built from the token fetched for each invocation. The Lambda invocation context is threaded into Secrets Manager and Slack calls.
-- `NewSecretsClient` returns an error instead of calling `log.Fatal`. Startup failures exit in `main()`; request-path failures are returned from the handler.
+- The handler receives dependencies and configuration through a `handlerDeps.handle` method instead of package-level function seams: the S3 config client and Secrets Manager client are created at startup, and one Slack client is built from the token fetched for each invocation. Environment variables and logger setup (`setLogger`) are read once in `main()` before client initialization so startup failures emit JSON logs, with `bucketName` and `filename` passed via `handlerDeps`. The Lambda invocation context is threaded into S3, Secrets Manager, and Slack calls.
+- `NewSecretsClient` returns an error instead of calling `log.Fatal`. Startup failures (including `NewConfigClient` and `NewSecretsClient`) exit in `main()`; request-path failures are returned from the handler.
 - Minimum Go version raised to 1.27.5 to resolve standard library vulnerability findings.
 - No Slack auth retry or backoff logic was added; failed notifications remain logged and non-fatal. There are no infrastructure, IAM, ECR, timeout, or variable changes.
 
 ### Removed
 
-- The package-level `newSecretProvider` and `postSlack` test seams. Tests now inject fakes and use `httptest` for Slack posts.
+- The package-level `newConfigProvider`, `newSecretProvider`, and `postSlack` test seams (along with `useFakeConfig` and `TestHandler_ConfigInitFailure`, since S3 client init now runs in `main()`). Tests now inject fakes and use `httptest` for Slack posts.
 
 ## [0.3.0] - 2026-12-10
 
