@@ -15,7 +15,7 @@ creates the Lambda using that private image — all in one `terraform apply`.
 
 1. **Install the prerequisites.** You need Terraform 1.6 or newer and AWS credentials for
    the deployment identity. Terraform installs the AWS and Skopeo2 providers during
-   `terraform init`; no Docker, Skopeo CLI, or image-copy scripts are required. Go 1.27+,
+   `terraform init`; no Docker, Skopeo CLI, or image-copy scripts are required. Go 1.27.5+,
    [ko](https://ko.build/install/), and Docker are only needed for local replay with
    `make local` or for building images yourself.
 

@@ -29,7 +29,7 @@ func TestGetAwsSecret(t *testing.T) {
 			},
 		}}
 
-		value, err := client.GetAwsSecret("slack_token")
+		value, err := client.GetAwsSecret(context.Background(), "slack_token")
 
 		require.NoError(t, err)
 		assert.Equal(t, "xoxb-test", value)
@@ -43,8 +43,24 @@ func TestGetAwsSecret(t *testing.T) {
 			},
 		}}
 
-		_, err := client.GetAwsSecret("slack_token")
+		_, err := client.GetAwsSecret(context.Background(), "slack_token")
 
 		assert.ErrorIs(t, err, wantErr)
+	})
+
+	t.Run("passes the caller context to Secrets Manager", func(t *testing.T) {
+		type ctxKey struct{}
+		wantValue := "caller-context"
+		ctx := context.WithValue(context.Background(), ctxKey{}, wantValue)
+		client := &SecretsClient{client: &mockSecretsManagerClient{
+			getSecretValueFunc: func(gotCtx context.Context, _ *secretsmanager.GetSecretValueInput, _ ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error) {
+				assert.Equal(t, wantValue, gotCtx.Value(ctxKey{}))
+				return &secretsmanager.GetSecretValueOutput{SecretString: aws.String("xoxb-test")}, nil
+			},
+		}}
+
+		_, err := client.GetAwsSecret(ctx, "slack_token")
+
+		require.NoError(t, err)
 	})
 }

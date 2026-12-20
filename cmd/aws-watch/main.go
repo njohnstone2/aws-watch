@@ -19,47 +19,29 @@ const (
 	cloudwatch_eks_audit_log_prefix = "kube-apiserver-audit-"
 )
 
-type secretProvider interface {
-	GetAwsSecret(name string) (string, error)
-}
-
 type configProvider interface {
 	LoadConfig(ctx context.Context, bucket, filename string) (*AppConfig, error)
 }
 
-var (
-	newSecretProvider = func(region string) secretProvider {
-		return NewSecretsClient(region)
-	}
-	newConfigProvider = func(ctx context.Context, region string) (configProvider, error) {
-		return NewConfigClient(ctx, region)
-	}
-	postSlack = slackPost
-)
+type slackPoster interface {
+	PostMessageContext(ctx context.Context, channelID string, options ...slack.MsgOption) (string, string, error)
+}
 
-func handler(request events.CloudwatchLogsEvent) error {
-	LOG_LEVEL := os.Getenv("LOG_LEVEL")
-	AWS_REGION := os.Getenv("REGION")
-	S3_BUCKET_NAME := os.Getenv("S3_BUCKET_NAME")
-	S3_FILENAME := os.Getenv("S3_FILENAME")
-	setLogger(LOG_LEVEL)
+type handlerDeps struct {
+	config     configProvider
+	secrets    secretProvider
+	newSlack   func(token string) slackPoster
+	bucketName string
+	filename   string
+}
 
+func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEvent) error {
 	log.WithFields(log.Fields{
-		"data":       request.AWSLogs.Data,
-		"log_level":  LOG_LEVEL,
-		"aws_region": AWS_REGION,
-	}).Info("inputs")
-
-	ctx := context.Background()
+		"data": request.AWSLogs.Data,
+	}).Debug("payload")
 
 	// Load Subscriber Configuration
-	configClient, err := newConfigProvider(ctx, AWS_REGION)
-	if err != nil {
-		log.WithError(err).Error("failed_to_init_s3_client")
-		return fmt.Errorf("init config client: %w", err)
-	}
-
-	c, cErr := configClient.LoadConfig(ctx, S3_BUCKET_NAME, S3_FILENAME)
+	c, cErr := d.config.LoadConfig(ctx, d.bucketName, d.filename)
 	if cErr != nil {
 		log.WithError(cErr).Error("failed_to_load_config")
 		return fmt.Errorf("load config: %w", cErr)
@@ -71,14 +53,12 @@ func handler(request events.CloudwatchLogsEvent) error {
 		return err
 	}
 
-	// fetch secrets
-	secretsClient := newSecretProvider(AWS_REGION)
-
-	slackToken, err := secretsClient.GetAwsSecret(secret_slack_token)
+	slackToken, err := d.secrets.GetAwsSecret(ctx, secret_slack_token)
 	if err != nil {
 		log.WithError(err).Error("failed_to_get_slack_token")
 		return fmt.Errorf("get slack token secret: %w", err)
 	}
+	poster := d.newSlack(slackToken)
 
 	oncallClient := NewGrafanaOncallClient()
 
@@ -173,7 +153,7 @@ func handler(request events.CloudwatchLogsEvent) error {
 					}).Debug("Posting event to Slack")
 
 					msg := buildMessage(event)
-					pErr := postSlack(slackToken, s.Notifiers.Slack.ChannelId, msg)
+					pErr := postToSlack(ctx, poster, s.Notifiers.Slack.ChannelId, msg)
 					if pErr != nil {
 						log.WithFields(log.Fields{
 							"channel_id": s.Notifiers.Slack.ChannelId,
@@ -188,7 +168,38 @@ func handler(request events.CloudwatchLogsEvent) error {
 }
 
 func main() {
-	lambda.Start(handler)
+	LOG_LEVEL := os.Getenv("LOG_LEVEL")
+	AWS_REGION := os.Getenv("REGION")
+	S3_BUCKET_NAME := os.Getenv("S3_BUCKET_NAME")
+	S3_FILENAME := os.Getenv("S3_FILENAME")
+	setLogger(LOG_LEVEL)
+
+	log.WithFields(log.Fields{
+		"log_level":  LOG_LEVEL,
+		"aws_region": AWS_REGION,
+	}).Info("inputs")
+	ctx := context.Background()
+
+	configClient, err := NewConfigClient(ctx, AWS_REGION)
+	if err != nil {
+		log.WithError(err).Fatal("failed_to_init_s3_client")
+	}
+
+	secretsClient, err := NewSecretsClient(ctx, AWS_REGION)
+	if err != nil {
+		log.WithError(err).Fatal("failed_to_init_secrets_client")
+	}
+
+	deps := handlerDeps{
+		config:  configClient,
+		secrets: secretsClient,
+		newSlack: func(token string) slackPoster {
+			return slack.New(token)
+		},
+		bucketName: S3_BUCKET_NAME,
+		filename:   S3_FILENAME,
+	}
+	lambda.Start(deps.handle)
 }
 
 func parseEKSEvent(e events.CloudwatchLogsLogEvent) (*EKSEvent, error) {
@@ -234,10 +245,10 @@ func setLogger(level string) {
 	}
 }
 
-func slackPost(token, channelId string, msg slack.Message, opts ...slack.Option) error {
-	api := slack.New(token, opts...)
-	channelID, timestamp, err := api.PostMessage(
-		channelId,
+func postToSlack(ctx context.Context, poster slackPoster, channelID string, msg slack.Message) error {
+	postedChannel, timestamp, err := poster.PostMessageContext(
+		ctx,
+		channelID,
 		slack.MsgOptionBlocks(msg.Blocks.BlockSet...),
 		slack.MsgOptionAsUser(true),
 	)
@@ -245,7 +256,7 @@ func slackPost(token, channelId string, msg slack.Message, opts ...slack.Option)
 		return err
 	}
 	log.WithFields(log.Fields{
-		"channel_id": channelID,
+		"channel_id": postedChannel,
 		"timestamp":  timestamp,
 	}).Info("Message successfully sent to channel")
 
