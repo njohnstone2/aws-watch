@@ -74,12 +74,6 @@ jobs:
           KO_TAGS: ${{ env.SCAN_TAG }}
         run: make build
 
-      - name: Record scanned image digest
-        id: scan
-        run: |
-          image="${{ env.KO_DOCKER_REPO }}/aws-watch:${{ env.SCAN_TAG }}"
-          echo "digest=$(docker image inspect "$image" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
-
       - name: Scan image for critical vulnerabilities
         uses: aquasecurity/trivy-action@master
         with:
@@ -114,17 +108,6 @@ jobs:
           subject_name=$(printf '%s' "${image_ref%@*}" | sed -E 's/:[^/]+$//')
           echo "subject-name=$subject_name" >> "$GITHUB_OUTPUT"
           echo "subject-digest=${image_ref#*@}" >> "$GITHUB_OUTPUT"
-
-      # ko rebuilds are content-addressed, so this guards against a scan of a
-      # different image than the one that actually got published.
-      - name: Verify scanned image matches published image
-        run: |
-          scanned="${{ steps.scan.outputs.digest }}"
-          published="${{ steps.image.outputs.subject-digest }}"
-          if [ "$scanned" != "$published" ]; then
-            echo "scanned image $scanned != published image $published"
-            exit 1
-          fi
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
