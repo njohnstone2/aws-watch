@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate-app:
     name: Validate app
@@ -19,21 +23,30 @@ jobs:
     name: Validate Terraform
     uses: ./.github/workflows/validate-terraform.yml
 
+  validate-security:
+    name: Security scans
+    uses: ./.github/workflows/security.yml
+
   publish:
     name: Publish to AWS Public ECR
     if: github.event_name == 'push'
-    needs: [validate-app, validate-terraform]
+    needs: [validate-app, validate-terraform, validate-security]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
+      attestations: write
 
     env:
       KO_DOCKER_REPO: public.ecr.aws/njohnstone2
+      SCAN_TAG: ci-scan
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Ko builder
         uses: ko-build/setup-ko@v0.10
@@ -50,6 +63,27 @@ jobs:
           aws ecr-public get-login-password --region us-east-1 |
             docker login --username AWS --password-stdin public.ecr.aws
 
+      # Scan before publishing: govulncheck covers Go modules, Trivy covers
+      # OS packages in the AWS-managed provided.al2023 base image. The hard
+      # gate is CRITICAL; HIGH findings from the base image are surfaced by
+      # ECR's scan-on-push (see deploy/terraform/ecr.tf) and in these logs.
+      # With KO_DOCKER_REPO set, ko's --local publisher names the image under
+      # that repository (not ko.local), so the scan ref must match it.
+      - name: Build image for scanning
+        env:
+          KO_TAGS: ${{ env.SCAN_TAG }}
+        run: make build
+
+      - name: Scan image for critical vulnerabilities
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.KO_DOCKER_REPO }}/aws-watch:${{ env.SCAN_TAG }}
+          vuln-type: os,library
+          hide-progress: true
+          ignore-unfixed: true
+          severity: CRITICAL
+          exit-code: "1"
+
       - name: Set image tags
         run: |
           if [ "$GITHUB_REF_NAME" = "main" ]; then
@@ -60,3 +94,33 @@ jobs:
 
       - name: Build and push container image
         run: make publish
+
+      # ko already generates and uploads an SPDX SBOM for each image by default.
+      # This adds a signed SLSA build-provenance attestation for that image.
+      - name: Read published image reference
+        id: image
+        env:
+          IMAGE_REF_FILE: ${{ github.workspace }}/image-refs.txt
+        run: |
+          image_ref=$(head -n 1 "$IMAGE_REF_FILE")
+          # Strip the digest and any tag: attestations identify the image by
+          # repository name + digest (e.g. tag releases use name:tag@sha256:...).
+          subject_name=$(printf '%s' "${image_ref%@*}" | sed -E 's/:[^/]+$//')
+          echo "subject-name=$subject_name" >> "$GITHUB_OUTPUT"
+          echo "subject-digest=${image_ref#*@}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.image.outputs.subject-name }}
+          subject-digest: ${{ steps.image.outputs.subject-digest }}
+          push-to-registry: false
+
+      # Fail the publish if signing/verification did not actually work.
+      - name: Verify build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify \
+            "oci://${{ steps.image.outputs.subject-name }}@${{ steps.image.outputs.subject-digest }}" \
+            --repo "${{ github.repository }}"

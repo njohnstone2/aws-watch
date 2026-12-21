@@ -1,0 +1,10 @@
+# Reviewed exceptions for pre-existing infrastructure decisions.
+# Expiry dates force a re-review instead of silently accepting the risk.
+
+# The private ECR mirror is re-synced under the same version tag and the public
+# repository uses `latest` to track main, so immutable tags would break deploys.
+AWS-0031 exp:2027-06-20
+
+# The subscriber config bucket uses SSE-S3 (AES256), which encrypts at rest.
+# Revisit when a customer-managed KMS key is introduced for this bucket.
+AWS-0132 exp:2027-06-20

@@ -1,0 +1,43 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(go)"
+    groups:
+      aws-sdk:
+        patterns:
+          - "github.com/aws/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(actions)"
+    # Floating major tags pick up patches automatically; Dependabot still
+    # proposes PRs for new major versions.
+
+  - package-ecosystem: terraform
+    directory: /deploy/terraform
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(tf)"
+
+  - package-ecosystem: terraform
+    directory: /deploy/terraform/modules/event_forwarding
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(tf)"
+
+  - package-ecosystem: terraform
+    directory: /deploy/terraform/modules/events_cloudtrail
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(tf)"
