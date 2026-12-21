@@ -1,0 +1,102 @@
+{
+    "failed_checks": [
+        {
+            "file": "/ecr.tf",
+            "findings": [
+                {
+                    "resource": "aws_ecr_repository.aws_watch",
+                    "check_ids": [
+                        "CKV_AWS_136",
+                        "CKV_AWS_51"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/lambda.tf",
+            "findings": [
+                {
+                    "resource": "aws_lambda_function.main",
+                    "check_ids": [
+                        "CKV_AWS_115",
+                        "CKV_AWS_116",
+                        "CKV_AWS_117",
+                        "CKV_AWS_173",
+                        "CKV_AWS_272",
+                        "CKV_AWS_50"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/modules/events_cloudtrail/main.tf",
+            "findings": [
+                {
+                    "resource": "module.events_cloudtrail.aws_cloudtrail.management",
+                    "check_ids": [
+                        "CKV_AWS_252",
+                        "CKV_AWS_35",
+                        "CKV_AWS_36"
+                    ]
+                },
+                {
+                    "resource": "module.events_cloudtrail.aws_cloudwatch_log_group.ct_management_logs",
+                    "check_ids": [
+                        "CKV_AWS_158",
+                        "CKV_AWS_338"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/modules/events_cloudtrail/s3.tf",
+            "findings": [
+                {
+                    "resource": "module.events_cloudtrail.aws_s3_bucket.ct_management_logs",
+                    "check_ids": [
+                        "CKV2_AWS_6",
+                        "CKV2_AWS_62",
+                        "CKV_AWS_144",
+                        "CKV_AWS_145",
+                        "CKV_AWS_18",
+                        "CKV_AWS_21"
+                    ]
+                },
+                {
+                    "resource": "module.events_cloudtrail.aws_s3_bucket_lifecycle_configuration.ct_expire_objects",
+                    "check_ids": [
+                        "CKV_AWS_300"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/s3.tf",
+            "findings": [
+                {
+                    "resource": "aws_s3_bucket.main",
+                    "check_ids": [
+                        "CKV2_AWS_61",
+                        "CKV2_AWS_62",
+                        "CKV_AWS_144",
+                        "CKV_AWS_145",
+                        "CKV_AWS_18",
+                        "CKV_AWS_21"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/secrets.tf",
+            "findings": [
+                {
+                    "resource": "aws_secretsmanager_secret.slack_token",
+                    "check_ids": [
+                        "CKV2_AWS_57",
+                        "CKV_AWS_149"
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -14,6 +14,7 @@ ACTIONLINT_VERSION ?= v1.7.12
 TERRAFORM_DOCS_VERSION ?= v0.25.1
 GITLEAKS_VERSION ?= v8.30.1
 TRIVY_VERSION ?= v0.77.0
+CHECKOV_VERSION ?= 3.4.15
 
 AWS_REGION ?= us-east-1
 AWS_ACCOUNT_ID ?= $(shell aws sts get-caller-identity --query Account --output text)
@@ -40,7 +41,7 @@ LOCAL_CREDENTIALS ?= $(if $(AWS_ACCESS_KEY_ID),-e AWS_ACCESS_KEY_ID -e AWS_SECRE
 .PHONY: help fmt fmt-check mod-verify mod-tidy-check vet lint test test-race test-cover vulncheck check ci \
         build publish local clean tf-fmt tf-fmt-check tf-validate \
         tf-docs actionlint verify install-tools \
-        security security-secrets security-iac security-image install-security-tools
+        security security-secrets security-iac security-checkov security-image install-security-tools
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -130,7 +131,7 @@ lint:
 actionlint: ## Lint workflows
 	$(TOOLS_DIR)/actionlint .github/workflows/*.yml
 
-security: security-secrets security-iac security-image ## Run all local security scans
+security: security-secrets security-iac security-checkov security-image ## Run all local security scans
 
 security-secrets: ## Scan git history for secrets
 	$(TOOLS_DIR)/gitleaks detect --source . --redact --no-banner
@@ -138,6 +139,10 @@ security-secrets: ## Scan git history for secrets
 security-iac: ## Scan Terraform for misconfigurations
 	$(TOOLS_DIR)/trivy config --quiet --severity CRITICAL,HIGH \
 		--exit-code 1 --ignorefile .trivyignore $(TF_DIR)
+
+security-checkov: ## Scan Terraform with Checkov (baseline = known findings)
+	$(TOOLS_DIR)/checkov-venv/bin/checkov -d $(TF_DIR) --framework terraform \
+		--baseline $(TF_DIR)/.checkov.baseline --compact --quiet
 
 security-image: ## Scan built image for critical vulnerabilities
 	$(MAKE) build KO_TAGS=$(SCAN_TAG)
@@ -148,6 +153,8 @@ install-security-tools: ## Install local security scan tools
 	mkdir -p $(TOOLS_DIR)
 	CGO_ENABLED=0 GOBIN=$(TOOLS_DIR) go install github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION)
 	CGO_ENABLED=0 GOBIN=$(TOOLS_DIR) go install github.com/aquasecurity/trivy/cmd/trivy@$(TRIVY_VERSION)
+	python3 -m venv $(TOOLS_DIR)/checkov-venv
+	$(TOOLS_DIR)/checkov-venv/bin/pip install --quiet checkov==$(CHECKOV_VERSION)
 
 install-tools: ## Install Go-based dev tools
 	mkdir -p $(TOOLS_DIR)

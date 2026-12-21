@@ -10,7 +10,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Container image supply chain: the ko-built image is Trivy-scanned for CRITICAL vulnerabilities before publish, a signed SLSA build-provenance attestation is generated from the published digest, and `gh attestation verify` confirms it immediately. `make publish` records the digest via `--image-refs`.
 - PR dependency-review check (fails on high-severity dependency additions) and Dependabot config for Go modules, GitHub Actions, and Terraform root and module directories.
 - Daily scheduled scans of the published `:latest` image and Go dependencies (`govulncheck`), with manual dispatch.
-- `make security` runs secret, IaC, and image scans locally with pinned gitleaks/trivy binaries (`make install-security-tools`).
+- Checkov Terraform scan alongside Trivy, with `deploy/terraform/.checkov.baseline` recording pre-existing findings so only new misconfigurations fail CI.
+- `make security` runs secret, Trivy IaC, Checkov IaC, and image scans locally with pinned gitleaks/trivy/checkov tools (`make install-security-tools`).
 - `.trivyignore` records two reviewed, time-boxed exceptions: mutable ECR tags required by the `latest` tag and private mirror re-sync, and SSE-S3 encryption of the config bucket.
 
 ### Changed
