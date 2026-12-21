@@ -40,6 +40,7 @@ jobs:
 
     env:
       KO_DOCKER_REPO: public.ecr.aws/njohnstone2
+      SCAN_TAG: ci-scan
 
     steps:
       - name: Checkout repository
@@ -66,15 +67,23 @@ jobs:
       # OS packages in the AWS-managed provided.al2023 base image. The hard
       # gate is CRITICAL; HIGH findings from the base image are surfaced by
       # ECR's scan-on-push (see deploy/terraform/ecr.tf) and in these logs.
+      # With KO_DOCKER_REPO set, ko's --local publisher names the image under
+      # that repository (not ko.local), so the scan ref must match it.
       - name: Build image for scanning
         env:
-          KO_TAGS: ci-scan
+          KO_TAGS: ${{ env.SCAN_TAG }}
         run: make build
+
+      - name: Record scanned image digest
+        id: scan
+        run: |
+          image="${{ env.KO_DOCKER_REPO }}/aws-watch:${{ env.SCAN_TAG }}"
+          echo "digest=$(docker image inspect "$image" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
 
       - name: Scan image for critical vulnerabilities
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ko.local/aws-watch:ci-scan
+          image-ref: ${{ env.KO_DOCKER_REPO }}/aws-watch:${{ env.SCAN_TAG }}
           vuln-type: os,library
           hide-progress: true
           ignore-unfixed: true
@@ -106,6 +115,17 @@ jobs:
           echo "subject-name=$subject_name" >> "$GITHUB_OUTPUT"
           echo "subject-digest=${image_ref#*@}" >> "$GITHUB_OUTPUT"
 
+      # ko rebuilds are content-addressed, so this guards against a scan of a
+      # different image than the one that actually got published.
+      - name: Verify scanned image matches published image
+        run: |
+          scanned="${{ steps.scan.outputs.digest }}"
+          published="${{ steps.image.outputs.subject-digest }}"
+          if [ "$scanned" != "$published" ]; then
+            echo "scanned image $scanned != published image $published"
+            exit 1
+          fi
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
@@ -120,5 +140,4 @@ jobs:
         run: |
           gh attestation verify \
             "oci://${{ env.KO_DOCKER_REPO }}@${{ steps.image.outputs.subject-digest }}" \
-            --owner "${{ github.repository_owner }}" \
-            --signer-repo "${{ github.repository }}"
+            --repo "${{ github.repository }}"
