@@ -122,5 +122,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify \
-            "oci://${{ env.KO_DOCKER_REPO }}@${{ steps.image.outputs.subject-digest }}" \
+            "oci://${{ steps.image.outputs.subject-name }}@${{ steps.image.outputs.subject-digest }}" \
             --repo "${{ github.repository }}"
