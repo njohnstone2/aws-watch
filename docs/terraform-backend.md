@@ -52,8 +52,44 @@ aws s3api put-bucket-encryption --bucket "$BUCKET" \
 
 The deployment identity needs the following permissions on the state bucket (in addition to the application permissions):
 
-- `s3:ListBucket` on `arn:aws:s3:::<bucket>`
-- `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate` and `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate.tflock`
+- `s3:ListBucket` and `s3:GetBucketLocation` on `arn:aws:s3:::<bucket>`
+- `s3:GetObject`, `s3:PutObject` on `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate`
+- `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate.tflock`
+
+Attach a policy like this to the deployment identity, replacing `<bucket>` with your state bucket name:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StateBucketLocation",
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketLocation", "s3:ListBucket"],
+      "Resource": "arn:aws:s3:::<bucket>",
+      "Condition": {
+        "StringLike": { "s3:prefix": "aws-watch/terraform.tfstate*" }
+      }
+    },
+    {
+      "Sid": "StateObject",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate"
+    },
+    {
+      "Sid": "StateLockFile",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::<bucket>/aws-watch/terraform.tfstate.tflock"
+    }
+  ]
+}
+```
+
+## CI Validation
+
+CI validates the Terraform configuration on pull requests and pushes without ever initializing the S3 backend. `make tf-validate` runs `terraform init -backend=false -input=false` followed by `terraform validate`, and `make tf-fmt-check` checks formatting. No backend configuration, state access, or AWS credentials are needed for those checks, so CI keeps working whether or not a developer has opted into remote state. CI does not run `plan` or `apply`, so remote state is never read or written by the pipeline.
 
 ## Switching Back to Local State
 
