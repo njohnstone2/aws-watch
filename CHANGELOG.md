@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Added
 
+- Optional S3 remote Terraform state backend: example backend override and backend-config files, a least-privilege IAM policy example, and a setup/migration guide in `docs/terraform-backend.md`. Native S3 state locking requires Terraform >= 1.10.0; CI validation continues to use `terraform init -backend=false`.
 - CI security gate: a reusable `security.yml` runs gitleaks over full git history and Trivy Terraform misconfiguration scans, and ECR publishing is now gated on it alongside app and Terraform validation.
 - Container image supply chain: the ko-built image is Trivy-scanned for CRITICAL vulnerabilities before publish, a signed SLSA build-provenance attestation is generated from the published digest, and `gh attestation verify` confirms it immediately. `make publish` records the digest via `--image-refs`.
 - PR dependency-review check (fails on high-severity dependency additions) and Dependabot config for Go modules, GitHub Actions, and Terraform root and module directories.
