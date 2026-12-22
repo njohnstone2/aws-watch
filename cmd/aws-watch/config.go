@@ -14,9 +14,10 @@ type AppConfig struct {
 }
 
 type Subscriber struct {
-	Id        string    `yaml:"id"`
-	Name      string    `yaml:"name"`
-	Notifiers Notifiers `yaml:"notifiers"`
+	Id                     string        `yaml:"id"`
+	Name                   string        `yaml:"name"`
+	Notifiers              Notifiers     `yaml:"notifiers"`
+	ConfiguredDestinations []Destination `yaml:"destinations"`
 }
 
 type Notifiers struct {

@@ -13,23 +13,21 @@ s3_config_content = <<EOF
 subscribers:
   - id: teamA
     name: Team A
-    notifiers:
-      grafana-oncall:
+    destinations:
+      - type: grafana-oncall
         enabled: true
         webhook-url: http://localhost:8080/integrations/v1/formatted_webhook/ABCDEFGHIJKL1234567890XYZ/
         sources:
           - "iam"
-      slack:
+      - type: slack
         enabled: true
         channel-id: AAAAAAAAAAA
         sources:
           - "*"
   - id: teamB
     name: Team B
-    notifiers:
-      grafana-oncall:
-        enabled: false
-      slack:
+    destinations:
+      - type: slack
         enabled: true
         channel-id: BBBBBBBBBBB
         sources:

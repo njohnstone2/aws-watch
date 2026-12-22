@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	log "github.com/sirupsen/logrus"
@@ -19,10 +18,6 @@ func (n *SlackNotifier) Type() string { return "slack" }
 
 func (n *SlackNotifier) Send(ctx context.Context, dest Destination, ev Notification) error {
 	return postToSlack(ctx, n.newSlack(n.token), dest.ChannelID, buildSlackMessage(ev))
-}
-
-func buildMessage(e Event) slack.Message {
-	return buildSlackMessage(NormalizeEvent(e))
 }
 
 func buildCloudTrailMessage(e CloudtrailEvent) slack.Message {
@@ -110,9 +105,5 @@ func buildSlackCloudTrailMessage(n Notification) slack.Message {
 }
 
 func toJsonString(data interface{}) string {
-	b, err := json.MarshalIndent(data, "", "    ")
-	if err != nil {
-		log.WithError(err).Error("failed_to_parse_params")
-	}
-	return string(b)
+	return jsonPretty(data, "    ")
 }

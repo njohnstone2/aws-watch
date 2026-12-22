@@ -8,12 +8,13 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	log "github.com/sirupsen/logrus"
 )
 
-type HTTPClient interface {
+type HTTPDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
+
+type HTTPClient = HTTPDoer
 
 type GrafanaOncallClient struct {
 	client HTTPClient
@@ -128,9 +129,5 @@ func buildGrafanaEKSMessage(n Notification) string {
 }
 
 func prettyPrintJson(d interface{}) string {
-	b, err := json.MarshalIndent(d, "", "  ")
-	if err != nil {
-		log.WithError(err).Error("prettyPrintJson() failed to parse object")
-	}
-	return string(b)
+	return jsonPretty(d, "  ")
 }

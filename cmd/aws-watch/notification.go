@@ -2,8 +2,23 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"time"
+
+	log "github.com/sirupsen/logrus"
 )
+
+// SecretGetter resolves secrets by name at invocation time.
+type SecretGetter = secretProvider
+
+func jsonPretty(data any, indent string) string {
+	b, err := json.MarshalIndent(data, "", indent)
+	if err != nil {
+		log.WithError(err).Error("failed_to_parse_params")
+		return ""
+	}
+	return string(b)
+}
 
 // Notification is the canonical, source-agnostic representation of an audit
 // event. Adapters render from this instead of parsing CloudTrail or EKS JSON.
@@ -94,9 +109,15 @@ func NormalizeEvent(e Event) Notification {
 	return n
 }
 
-// Destinations normalizes legacy notifier config into the generic shape.
+// Destinations returns generic destinations followed by legacy notifier keys
+// normalized into the same shape.
 func (s Subscriber) Destinations() []Destination {
-	var out []Destination
+	out := make([]Destination, 0, len(s.ConfiguredDestinations)+2)
+	for _, d := range s.ConfiguredDestinations {
+		d.SubscriberID = s.Id
+		d.SubscriberName = s.Name
+		out = append(out, d)
+	}
 	if s.Notifiers.Slack.Enabled {
 		out = append(out, Destination{
 			Type:           "slack",
