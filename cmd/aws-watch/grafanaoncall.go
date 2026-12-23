@@ -1,9 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -58,29 +56,7 @@ func (g *GrafanaOncallClient) CreateAlert(url string, a *Alert) error {
 }
 
 func (g *GrafanaOncallClient) CreateAlertWithContext(ctx context.Context, url string, a *Alert) error {
-	jsonStr, err := json.Marshal(a)
-	if err != nil {
-		return err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(jsonStr))
-	if err != nil {
-		return err
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		return fmt.Errorf("failed to create alert. StatusCode: %d", resp.StatusCode)
-	}
-
-	return nil
+	return postJSON(ctx, g.client, url, a, nil)
 }
 
 func (g *GrafanaOncallClient) buildMessage(e Event) string {

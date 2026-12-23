@@ -12,6 +12,30 @@ type secretProvider interface {
 	GetAwsSecret(ctx context.Context, name string) (string, error)
 }
 
+type resolvedSecret struct {
+	value string
+	err   error
+}
+
+// resolveDestinationSecrets fetches each distinct secret-ref once per
+// invocation so all events and destinations share the resolved values.
+func resolveDestinationSecrets(ctx context.Context, secrets SecretGetter, c *AppConfig) map[string]resolvedSecret {
+	out := make(map[string]resolvedSecret)
+	for _, s := range c.Subscribers {
+		for _, dest := range s.Destinations() {
+			if dest.SecretRef == "" {
+				continue
+			}
+			if _, seen := out[dest.SecretRef]; seen {
+				continue
+			}
+			value, err := secrets.GetAwsSecret(ctx, dest.SecretRef)
+			out[dest.SecretRef] = resolvedSecret{value: value, err: err}
+		}
+	}
+	return out
+}
+
 type SecretsManagerClientInterface interface {
 	GetSecretValue(ctx context.Context, params *secretsmanager.GetSecretValueInput, optFns ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
 }

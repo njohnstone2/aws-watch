@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
 	"strings"
 
@@ -72,6 +71,7 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 		Doer:     d.doer,
 		Secrets:  d.secrets,
 	}
+	resolvedSecrets := resolveDestinationSecrets(ctx, d.secrets, c)
 
 	parsed, err := request.AWSLogs.Parse()
 	if err != nil {
@@ -137,12 +137,21 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 						}).Warn("unknown_notifier_type")
 						continue
 					}
-					if err := factory(notifierDeps).Send(ctx, dest, notification); err != nil {
-						log.WithError(err).WithFields(log.Fields{
-							"team":   s.Name,
-							"type":   dest.Type,
-							"source": event.EventSource,
-						}).Error("notification_failed")
+					depsForDest := notifierDeps
+					if dest.SecretRef != "" {
+						resolved, ok := resolvedSecrets[dest.SecretRef]
+						if !ok || resolved.err != nil {
+							secretErr := resolved.err
+							if secretErr == nil {
+								secretErr = fmt.Errorf("secret %q not resolved", dest.SecretRef)
+							}
+							logNotificationFailure(secretErr, s.Name, dest.Type, event.EventSource)
+							continue
+						}
+						depsForDest.SecretValue = resolved.value
+					}
+					if err := factory(depsForDest, dest).Send(ctx, dest, notification); err != nil {
+						logNotificationFailure(err, s.Name, dest.Type, event.EventSource)
 					}
 				}
 			}
@@ -175,7 +184,7 @@ func main() {
 		log.WithError(err).Fatal("failed_to_init_secrets_client")
 	}
 
-	httpDoer := &http.Client{}
+	httpDoer := newHTTPClient()
 	deps := handlerDeps{
 		config:  configClient,
 		secrets: secretsClient,
