@@ -3,7 +3,9 @@ data "aws_caller_identity" "current" {}
 locals {
   managed_secret_arns = concat(
     var.create_slack_token_secret ? [aws_secretsmanager_secret.slack_token[0].arn] : [],
-    var.create_discord_webhook_secret ? [aws_secretsmanager_secret.discord_webhook[0].arn] : []
+    var.create_discord_webhook_secret ? [aws_secretsmanager_secret.discord_webhook[0].arn] : [],
+    var.create_goalert_secret ? [aws_secretsmanager_secret.goalert_token[0].arn] : [],
+    var.create_victorops_secret ? [aws_secretsmanager_secret.victorops_endpoint[0].arn] : []
   )
 }
 

@@ -103,3 +103,15 @@ variable "create_discord_webhook_secret" {
   description = "Whether Terraform should create the discord_webhook secret with a placeholder value"
   default     = false
 }
+
+variable "create_goalert_secret" {
+  type        = bool
+  description = "Whether Terraform should create the goalert_token secret with a placeholder value"
+  default     = false
+}
+
+variable "create_victorops_secret" {
+  type        = bool
+  description = "Whether Terraform should create the victorops_endpoint secret with a placeholder value"
+  default     = false
+}

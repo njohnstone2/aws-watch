@@ -44,9 +44,13 @@
 | [aws_s3_bucket_server_side_encryption_configuration.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource |
 | [aws_s3_object.config](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_object) | resource |
 | [aws_secretsmanager_secret.discord_webhook](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret) | resource |
+| [aws_secretsmanager_secret.goalert_token](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret) | resource |
 | [aws_secretsmanager_secret.slack_token](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret) | resource |
+| [aws_secretsmanager_secret.victorops_endpoint](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret) | resource |
 | [aws_secretsmanager_secret_version.discord_webhook_value](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_version) | resource |
+| [aws_secretsmanager_secret_version.goalert_token_value](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_version) | resource |
 | [aws_secretsmanager_secret_version.slack_token_value](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_version) | resource |
+| [aws_secretsmanager_secret_version.victorops_endpoint_value](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_version) | resource |
 | [random_string.uniqueness](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
 | [skopeo2_copy.image](https://registry.terraform.io/providers/bsquare-corp/skopeo2/1.3.0/docs/resources/copy) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
@@ -62,7 +66,9 @@
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | AWS Region | `string` | n/a | yes |
 | <a name="input_cloudwatch_log_group_name"></a> [cloudwatch\_log\_group\_name](#input\_cloudwatch\_log\_group\_name) | Cloudwatch log group containing cloudtrail events | `string` | n/a | yes |
 | <a name="input_create_discord_webhook_secret"></a> [create\_discord\_webhook\_secret](#input\_create\_discord\_webhook\_secret) | Whether Terraform should create the discord\_webhook secret with a placeholder value | `bool` | `false` | no |
+| <a name="input_create_goalert_secret"></a> [create\_goalert\_secret](#input\_create\_goalert\_secret) | Whether Terraform should create the goalert\_token secret with a placeholder value | `bool` | `false` | no |
 | <a name="input_create_slack_token_secret"></a> [create\_slack\_token\_secret](#input\_create\_slack\_token\_secret) | Whether Terraform should create the slack\_token secret with a placeholder value | `bool` | `true` | no |
+| <a name="input_create_victorops_secret"></a> [create\_victorops\_secret](#input\_create\_victorops\_secret) | Whether Terraform should create the victorops\_endpoint secret with a placeholder value | `bool` | `false` | no |
 | <a name="input_eks_cluster_names"></a> [eks\_cluster\_names](#input\_eks\_cluster\_names) | EKS cluster names whose audit log events should be forwarded to the Lambda | `list(string)` | `[]` | no |
 | <a name="input_enable_monitor_management_events"></a> [enable\_monitor\_management\_events](#input\_enable\_monitor\_management\_events) | Whether the Cloudtrail Management events module should be created | `bool` | `false` | no |
 | <a name="input_event_forwarding_enabled"></a> [event\_forwarding\_enabled](#input\_event\_forwarding\_enabled) | Whether the Region event forwarding module should be created | `bool` | `false` | no |

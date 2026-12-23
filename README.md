@@ -1,6 +1,6 @@
 # AWS Watch
 
-A lambda function that monitors AWS CloudTrail management events and EKS audit events and publishes them to Slack, Discord, or Grafana Oncall destinations.
+A lambda function that monitors AWS CloudTrail management events and EKS audit events and publishes them to Slack, Discord, Grafana Oncall, GoAlert, or Splunk On-Call (VictorOps) destinations.
 
 <p align="center">
   <img src="./docs/assets/example_cloudtrail.png" alt="Example Cloudtrail message" />
@@ -58,7 +58,10 @@ creates the Lambda using that private image — all in one `terraform apply`.
    Discord webhooks are supported via [docs/discord.md](docs/discord.md): set
    `create_discord_webhook_secret = true` to have Terraform create the `discord_webhook`
    placeholder secret and its scoped IAM grant, then populate it out of band and reference
-   it with `secret-ref`. Legacy `notifiers:` config continues to work.
+   it with `secret-ref`. The same pattern applies to GoAlert
+   (`create_goalert_secret`, [docs/goalert.md](docs/goalert.md)) and Splunk On-Call
+   (`create_victorops_secret`, [docs/victorops.md](docs/victorops.md)). Legacy `notifiers:`
+   config continues to work.
 
 5. **Deploy with Terraform.**
    ```bash
