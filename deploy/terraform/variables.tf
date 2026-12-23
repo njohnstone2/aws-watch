@@ -91,3 +91,15 @@ variable "eks_cluster_names" {
   description = "EKS cluster names whose audit log events should be forwarded to the Lambda"
   default     = []
 }
+
+variable "create_slack_token_secret" {
+  type        = bool
+  description = "Whether Terraform should create the slack_token secret with a placeholder value"
+  default     = true
+}
+
+variable "create_discord_webhook_secret" {
+  type        = bool
+  description = "Whether Terraform should create the discord_webhook secret with a placeholder value"
+  default     = false
+}

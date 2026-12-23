@@ -1,5 +1,12 @@
 data "aws_caller_identity" "current" {}
 
+locals {
+  managed_secret_arns = concat(
+    var.create_slack_token_secret ? [aws_secretsmanager_secret.slack_token[0].arn] : [],
+    var.create_discord_webhook_secret ? [aws_secretsmanager_secret.discord_webhook[0].arn] : []
+  )
+}
+
 resource "aws_iam_role" "execution_role" {
   name = var.app_name
   path = "/service-role/"
@@ -51,26 +58,30 @@ resource "aws_iam_role_policy_attachment" "cloudwatch_logs" {
 }
 
 resource "aws_iam_role_policy_attachment" "read_secrets" {
+  count = length(local.managed_secret_arns) > 0 ? 1 : 0
+
   role       = aws_iam_role.execution_role.name
-  policy_arn = aws_iam_policy.read_secrets.arn
+  policy_arn = aws_iam_policy.read_secrets[0].arn
 }
 
 resource "aws_iam_policy" "read_secrets" {
+  count = length(local.managed_secret_arns) > 0 ? 1 : 0
+
   name        = "${var.app_name}-read-secrets"
-  description = "Grants access to the aws-watch Slack token secret"
+  description = "Grants access to the aws-watch managed secrets"
 
   policy = <<POLICY
 {
     "Version": "2012-10-17",
     "Statement": [
         {
-            "Sid": "ReadSlackTokenSecret",
+            "Sid": "ReadManagedSecrets",
             "Effect": "Allow",
             "Action": [
                 "secretsmanager:GetSecretValue",
                 "secretsmanager:DescribeSecret"
             ],
-            "Resource": "${aws_secretsmanager_secret.slack_token.arn}"
+            "Resource": ${jsonencode(local.managed_secret_arns)}
         }
     ]
 }

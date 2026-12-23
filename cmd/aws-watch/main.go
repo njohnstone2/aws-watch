@@ -150,6 +150,10 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 						}
 						depsForDest.SecretValue = resolved.value
 					}
+					if err := validateDestination(dest, depsForDest.SecretValue); err != nil {
+						logNotificationFailure(err, s.Name, dest.Type, event.EventSource)
+						continue
+					}
 					if err := factory(depsForDest, dest).Send(ctx, dest, notification); err != nil {
 						logNotificationFailure(err, s.Name, dest.Type, event.EventSource)
 					}

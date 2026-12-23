@@ -6,6 +6,10 @@ cloudwatch_log_group_name = "CloudTrailManagementEvents"
 event_forwarding_enabled  = true
 events_cloudtrail_enabled = true
 
+# Create placeholder Secrets Manager secrets that you populate out of band.
+create_slack_token_secret     = true
+create_discord_webhook_secret = false
+
 # EKS audit log groups must already exist (enable EKS audit control plane logging first).
 # eks_cluster_names = ["example-eks"]
 

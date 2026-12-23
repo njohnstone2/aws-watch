@@ -1,5 +1,7 @@
 package main
 
+import "fmt"
+
 // NotifierDeps carries the injected cold-start dependencies needed to build
 // notifiers for an invocation.
 type NotifierDeps struct {
@@ -22,10 +24,49 @@ var Registry = map[string]NotifierFactory{
 		return &SlackNotifier{newSlack: d.NewSlack, token: token}
 	},
 	"grafana-oncall": func(d NotifierDeps, dest Destination) Notifier {
-		doer := d.Doer
-		if doer == nil {
-			doer = newHTTPClient()
-		}
-		return &GrafanaOncallNotifier{doer: doer}
+		return &GrafanaOncallNotifier{doer: httpDoerOrNew(d.Doer)}
 	},
+	"discord": func(d NotifierDeps, dest Destination) Notifier {
+		return &DiscordNotifier{doer: httpDoerOrNew(d.Doer), webhookURL: d.SecretValue}
+	},
+}
+
+func httpDoerOrNew(doer HTTPDoer) HTTPDoer {
+	if doer == nil {
+		return newHTTPClient()
+	}
+	return doer
+}
+
+// secretRequiredTypes lists destination types whose credentials must come
+// from Secrets Manager via secret-ref.
+var secretRequiredTypes = map[string]bool{
+	"discord": true,
+}
+
+// allowedExtraFields lists optional non-secret keys accepted per destination
+// type. Any other key captured by Destination.Extra is a config typo.
+var allowedExtraFields = map[string]map[string]bool{
+	"slack":          {},
+	"grafana-oncall": {},
+	"discord":        {},
+}
+
+// validateDestination checks required secrets and unknown config fields for
+// a destination. Errors are non-fatal and reported by the caller.
+func validateDestination(dest Destination, secretValue string) error {
+	for key := range dest.Extra {
+		if !allowedExtraFields[dest.Type][key] {
+			return fmt.Errorf("unknown config field %q for destination type %q", key, dest.Type)
+		}
+	}
+	if secretRequiredTypes[dest.Type] {
+		if dest.SecretRef == "" {
+			return fmt.Errorf("destination type %q requires secret-ref", dest.Type)
+		}
+		if secretValue == "" {
+			return fmt.Errorf("empty secret value for secret-ref %q", dest.SecretRef)
+		}
+	}
+	return nil
 }

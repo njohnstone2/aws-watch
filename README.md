@@ -1,6 +1,6 @@
 # AWS Watch
 
-A lambda function that monitors AWS Cloudtrail management events and publishes them to a slack channel
+A lambda function that monitors AWS CloudTrail management events and EKS audit events and publishes them to Slack, Discord, or Grafana Oncall destinations.
 
 <p align="center">
   <img src="./docs/assets/example_cloudtrail.png" alt="Example Cloudtrail message" />
@@ -13,7 +13,7 @@ AWS Public ECR, but AWS Lambda cannot pull images from Public ECR directly. Terr
 creates a private `aws-watch` ECR repository, copies the published image into it, and then
 creates the Lambda using that private image — all in one `terraform apply`.
 
-1. **Install the prerequisites.** You need Terraform 1.6 or newer and AWS credentials for
+1. **Install the prerequisites.** You need Terraform 1.10 or newer and AWS credentials for
    the deployment identity. Terraform installs the AWS and Skopeo2 providers during
    `terraform init`; no Docker, Skopeo CLI, or image-copy scripts are required. Go 1.27.5+,
    [ko](https://ko.build/install/), and Docker are only needed for local replay with
@@ -47,12 +47,18 @@ creates the Lambda using that private image — all in one `terraform apply`.
    see `deploy/terraform/variables/example.tfvars` for the YAML shape. Channel IDs and
    event-source filters live in this config, not in Secrets Manager.
 
-4. **Provide the Slack token.** Terraform creates only the `slack_token` secret with a
-   placeholder value. Set the real bot token from step 2, either locally before applying
-   or with `aws secretsmanager put-secret-value` after the secret exists. Never commit the
-   token; if you set it out of band, add a
-   `lifecycle { ignore_changes = [secret_string] }` rule to the `secret_version` resource
-   so later applies do not restore the placeholder.
+4. **Provide the Slack token.** By default (`create_slack_token_secret = true`) Terraform
+   creates the `slack_token` secret with a placeholder value and ignores later out-of-band
+   changes to the secret string. Set the real bot token from step 2 with
+   `aws secretsmanager put-secret-value` after applying (or before, if you prefer). Never
+   commit the token. Set `create_slack_token_secret = false` if you manage that secret
+   outside Terraform.
+
+   To send to other services, add a `destinations` entry to a subscriber in the S3 config.
+   Discord webhooks are supported via [docs/discord.md](docs/discord.md): set
+   `create_discord_webhook_secret = true` to have Terraform create the `discord_webhook`
+   placeholder secret and its scoped IAM grant, then populate it out of band and reference
+   it with `secret-ref`. Legacy `notifiers:` config continues to work.
 
 5. **Deploy with Terraform.**
    ```bash
