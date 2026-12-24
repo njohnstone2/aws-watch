@@ -22,7 +22,7 @@ type resolvedSecret struct {
 func resolveDestinationSecrets(ctx context.Context, secrets SecretGetter, c *AppConfig) map[string]resolvedSecret {
 	out := make(map[string]resolvedSecret)
 	for _, s := range c.Subscribers {
-		for _, dest := range s.Destinations() {
+		for _, dest := range s.Destinations {
 			if dest.SecretRef == "" {
 				continue
 			}

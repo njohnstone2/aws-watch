@@ -54,12 +54,7 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 		return err
 	}
 
-	// For now the Slack token is fetched once per invocation to preserve rotation behavior and existing failure semantics.
-	slackToken, err := d.secrets.GetAwsSecret(ctx, secret_slack_token)
-	if err != nil {
-		log.WithError(err).Error("failed_to_get_slack_token")
-		return fmt.Errorf("get slack token secret: %w", err)
-	}
+	resolvedSecrets := resolveDestinationSecrets(ctx, d.secrets, c)
 
 	registry := d.registry
 	if registry == nil {
@@ -67,11 +62,8 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 	}
 	notifierDeps := NotifierDeps{
 		NewSlack: d.newSlack,
-		Token:    slackToken,
 		Doer:     d.doer,
-		Secrets:  d.secrets,
 	}
-	resolvedSecrets := resolveDestinationSecrets(ctx, d.secrets, c)
 
 	parsed, err := request.AWSLogs.Parse()
 	if err != nil {
@@ -118,14 +110,17 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 
 			// Iterate over configured subscribers and their destinations.
 			for _, s := range c.Subscribers {
+				destTypes := make([]string, 0, len(s.Destinations))
+				for _, dest := range s.Destinations {
+					destTypes = append(destTypes, dest.Type)
+				}
 				log.WithFields(log.Fields{
-					"team":           s.Name,
-					"event_source":   event.EventSource,
-					"oncall_sources": s.Notifiers.GrafanaOncall.Sources,
-					"slack_sources":  s.Notifiers.Slack.Sources,
+					"team":              s.Name,
+					"event_source":      event.EventSource,
+					"destination_types": destTypes,
 				}).Info("Evaluating Subscriber...")
 
-				for _, dest := range s.Destinations() {
+				for _, dest := range s.Destinations {
 					if !dest.Enabled || !sliceContains(dest.Sources, event.EventSource) {
 						continue
 					}
@@ -138,12 +133,12 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 						continue
 					}
 					depsForDest := notifierDeps
-					if dest.SecretRef != "" {
-						resolved, ok := resolvedSecrets[dest.SecretRef]
+					if ref := dest.SecretRef; ref != "" {
+						resolved, ok := resolvedSecrets[ref]
 						if !ok || resolved.err != nil {
 							secretErr := resolved.err
 							if secretErr == nil {
-								secretErr = fmt.Errorf("secret %q not resolved", dest.SecretRef)
+								secretErr = fmt.Errorf("secret %q not resolved", ref)
 							}
 							logNotificationFailure(secretErr, s.Name, dest.Type, event.EventSource)
 							continue

@@ -197,8 +197,8 @@ func TestHandler_DiscordSecretGuards(t *testing.T) {
 			cfg := &MockConfigClient{
 				LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 					return &AppConfig{Subscribers: []Subscriber{{
-						Name:                   "Team Discord",
-						ConfiguredDestinations: []Destination{tc.dest},
+						Name:         "Team Discord",
+						Destinations: []Destination{tc.dest},
 					}}}, nil
 				},
 			}

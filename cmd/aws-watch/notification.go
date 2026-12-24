@@ -49,14 +49,12 @@ type Notifier interface {
 	Send(ctx context.Context, dest Destination, ev Notification) error
 }
 
-// Destination is the generic notifier configuration. Legacy product-specific
-// YAML keys are normalized into this shape by Subscriber.Destinations.
+// Destination is the generic notifier configuration.
 type Destination struct {
 	Type           string         `yaml:"type"`
 	Enabled        bool           `yaml:"enabled"`
 	Sources        []string       `yaml:"sources"`
 	ChannelID      string         `yaml:"channel-id"`
-	WebhookURL     string         `yaml:"webhook-url"`
 	SecretRef      string         `yaml:"secret-ref"`
 	SubscriberID   string         `yaml:"-"`
 	SubscriberName string         `yaml:"-"`
@@ -109,42 +107,14 @@ func NormalizeEvent(e Event) Notification {
 	return n
 }
 
-// Destinations returns generic destinations followed by legacy notifier keys
-// normalized into the same shape.
-func (s Subscriber) Destinations() []Destination {
-	out := make([]Destination, 0, len(s.ConfiguredDestinations)+2)
-	for _, d := range s.ConfiguredDestinations {
-		d.SubscriberID = s.Id
-		d.SubscriberName = s.Name
-		out = append(out, d)
-	}
-	if s.Notifiers.Slack.Enabled {
-		out = append(out, Destination{
-			Type:           "slack",
-			Enabled:        true,
-			Sources:        s.Notifiers.Slack.Sources,
-			ChannelID:      s.Notifiers.Slack.ChannelId,
-			SubscriberID:   s.Id,
-			SubscriberName: s.Name,
-		})
-	}
-	if s.Notifiers.GrafanaOncall.Enabled {
-		out = append(out, Destination{
-			Type:           "grafana-oncall",
-			Enabled:        true,
-			Sources:        s.Notifiers.GrafanaOncall.Sources,
-			WebhookURL:     s.Notifiers.GrafanaOncall.WebhookUrl,
-			SubscriberID:   s.Id,
-			SubscriberName: s.Name,
-		})
-	}
-	return out
-}
-
 func (c *AppConfig) Destinations() []Destination {
 	var out []Destination
 	for _, s := range c.Subscribers {
-		out = append(out, s.Destinations()...)
+		for _, d := range s.Destinations {
+			d.SubscriberID = s.Id
+			d.SubscriberName = s.Name
+			out = append(out, d)
+		}
 	}
 	return out
 }

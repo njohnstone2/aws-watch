@@ -14,27 +14,9 @@ type AppConfig struct {
 }
 
 type Subscriber struct {
-	Id                     string        `yaml:"id"`
-	Name                   string        `yaml:"name"`
-	Notifiers              Notifiers     `yaml:"notifiers"`
-	ConfiguredDestinations []Destination `yaml:"destinations"`
-}
-
-type Notifiers struct {
-	GrafanaOncall GrafanaOncallConfig `yaml:"grafana-oncall"`
-	Slack         SlackConfig         `yaml:"slack"`
-}
-
-type SlackConfig struct {
-	Enabled   bool     `yaml:"enabled"`
-	Sources   []string `yaml:"sources"`
-	ChannelId string   `yaml:"channel-id"`
-}
-
-type GrafanaOncallConfig struct {
-	Enabled    bool     `yaml:"enabled"`
-	WebhookUrl string   `yaml:"webhook-url"`
-	Sources    []string `yaml:"sources"`
+	Id           string        `yaml:"id"`
+	Name         string        `yaml:"name"`
+	Destinations []Destination `yaml:"destinations"`
 }
 
 type S3Client interface {

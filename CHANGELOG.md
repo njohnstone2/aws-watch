@@ -6,6 +6,9 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Added
 
+- Generic `destinations` configuration with pluggable adapters for Slack, Discord, Grafana Oncall, GoAlert, and Splunk On-Call (VictorOps). Each destination declares `type`, `enabled`, `sources`, and `secret-ref`; optional `url` is supported for GoAlert. Setup guides added under `docs/`.
+- Terraform variables `create_discord_webhook_secret`, `create_goalert_secret`, and `create_victorops_secret` (all default `false`) to optionally provision placeholder Secrets Manager secrets with scoped IAM; `create_slack_token_secret` (default `true`) is unchanged. Secret version resources ignore out-of-band value changes.
+- Non-fatal notification failures emit a `aws-watch/NotificationFailures` CloudWatch EMF metric dimensioned by `DestinationType`.
 - Optional S3 remote Terraform state backend: example backend override and backend-config files, a least-privilege IAM policy example, and a setup/migration guide in `docs/terraform-backend.md`. Native S3 state locking requires Terraform >= 1.10.0; CI validation continues to use `terraform init -backend=false`.
 - CI security gate: a reusable `security.yml` runs gitleaks over full git history and Trivy Terraform misconfiguration scans, and ECR publishing is now gated on it alongside app and Terraform validation.
 - Container image supply chain: the ko-built image is Trivy-scanned for CRITICAL vulnerabilities before publish, a signed SLSA build-provenance attestation is generated from the published digest, and `gh attestation verify` confirms it immediately. `make publish` records the digest via `--image-refs`.
@@ -17,16 +20,18 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Changed
 
-- The handler receives dependencies and configuration through a `handlerDeps.handle` method instead of package-level function seams: the S3 config client and Secrets Manager client are created at startup, and one Slack client is built from the token fetched for each invocation. Environment variables and logger setup (`setLogger`) are read once in `main()` before client initialization so startup failures emit JSON logs, with `bucketName` and `filename` passed via `handlerDeps`. The Lambda invocation context is threaded into S3, Secrets Manager, and Slack calls.
+- The handler receives dependencies and configuration through a `handlerDeps.handle` method instead of package-level function seams: the S3 config client, Secrets Manager client, and HTTP client are created at startup. Environment variables and logger setup (`setLogger`) are read once in `main()` before client initialization so startup failures emit JSON logs, with `bucketName` and `filename` passed via `handlerDeps`. The Lambda invocation context is threaded into S3, Secrets Manager, and all downstream HTTP calls.
+- Raw CloudTrail and EKS events are normalized once into a source-agnostic `Notification` and dispatched through a `Notifier` registry driven by generic `Destination` config. Each distinct `secret-ref` is resolved once per invocation from Secrets Manager; missing or failed secrets fail only that destination.
+- No send retries or backoff were added; webhook adapters share `postJSON` with a 10s HTTP timeout. Notification failures remain logged and non-fatal and emit the `aws-watch/NotificationFailures` EMF metric. The Terraform secrets IAM policy is scoped to explicitly created secret ARNs and kept as a heredoc for easy reuse.
 - `NewSecretsClient` returns an error instead of calling `log.Fatal`. Startup failures (including `NewConfigClient` and `NewSecretsClient`) exit in `main()`; request-path failures are returned from the handler.
-- Minimum Go version raised to 1.27.5 to resolve standard library vulnerability findings.
-- No Slack auth retry or backoff logic was added; failed notifications remain logged and non-fatal. There are no infrastructure, IAM, ECR, timeout, or variable changes.
+- Minimum Go version raised to 1.27.5 to resolve standard library vulnerability findings; Terraform minimum raised to 1.10 for native S3 state locking.
 - `make check` and the app validation job now include the race detector and module integrity checks (`go mod verify` and `go mod tidy -diff`).
 - Workflows use floating action refs so patches arrive automatically, with concurrency groups, per-job timeouts, and `persist-credentials: false` on every checkout.
 - The image vulnerability gate targets CRITICAL only: the AWS-managed AL2023 base image currently reports HIGH findings, which remain visible in job logs and via ECR scan-on-push. Tighten the gate once that base image is refreshed.
 
 ### Removed
 
+- **BREAKING:** legacy `notifiers` config blocks (`slack:` and `grafana-oncall:`), the `webhook-url` config field, and the implicit `slack_token` default for Slack destinations. All destination credentials must now live in Secrets Manager and be referenced via `secret-ref`. Migrate existing S3 subscriber configs before upgrading.
 - The package-level `newConfigProvider`, `newSecretProvider`, and `postSlack` test seams (along with `useFakeConfig` and `TestHandler_ConfigInitFailure`, since S3 client init now runs in `main()`). Tests now inject fakes and use `httptest` for Slack posts.
 - The unused `.github/actions/authenticate-aws` composite action.
 

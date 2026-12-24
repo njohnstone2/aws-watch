@@ -1,23 +1,27 @@
+# Every destination declares its type, enabled flag, source filters, and
+# secret-ref naming the Secrets Manager secret holding its credential.
 subscribers:
   - id: team-a
     name: Team A
-    notifiers:
-      grafana-oncall:
+    destinations:
+      - type: grafana-oncall
         enabled: true
-        webhook-url: <WEBHOOK_URL>
+        secret-ref: grafana_webhook
         sources:
-          - iam
-      slack:
+          - "iam"
+      - type: slack
         enabled: true
+        secret-ref: slack_token
         channel-id: <CHANNEL_ID>
         sources:
-          - ec2
-          - rds
+          - "ec2"
+          - "rds"
   - id: team-b
     name: Team B
-    notifiers:
-      slack:
+    destinations:
+      - type: slack
         enabled: true
+        secret-ref: slack_token
         channel-id: <CHANNEL_ID>
         sources:
-          - ec2
+          - "ec2"

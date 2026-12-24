@@ -238,10 +238,9 @@ func TestCharacterization_SubscriberFanout(t *testing.T) {
 	slackSub := func(name, channel string, sources []string) Subscriber {
 		return Subscriber{
 			Name: name,
-			Notifiers: Notifiers{Slack: SlackConfig{
-				Enabled:   true,
-				Sources:   sources,
-				ChannelId: channel,
+			Destinations: []Destination{{
+				Type: "slack", Enabled: true, Sources: sources,
+				ChannelID: channel, SecretRef: secret_slack_token,
 			}},
 		}
 	}
@@ -261,9 +260,9 @@ func TestCharacterization_SubscriberFanout(t *testing.T) {
 	require.Len(t, calls, 2)
 	channels := []string{calls[0].channel, calls[1].channel}
 	assert.ElementsMatch(t, []string{"C-IAM", "C-ALL"}, channels)
-	assert.Contains(t, logs.String(), `msg="Evaluating Subscriber..." event_source=iam.amazonaws.com`)
-	assert.Contains(t, logs.String(), `slack_sources="[ec2.amazonaws.com]"`)
-	assert.Contains(t, logs.String(), `slack_sources="[*]"`)
+	assert.Contains(t, logs.String(), `msg="Evaluating Subscriber..."`)
+	assert.Contains(t, logs.String(), `event_source=iam.amazonaws.com`)
+	assert.Contains(t, logs.String(), `destination_types="[slack]"`)
 
 	// SSO CreateToken (sso.amazonaws.com) matches only the wildcard subscriber today.
 	calls = nil
@@ -271,5 +270,5 @@ func TestCharacterization_SubscriberFanout(t *testing.T) {
 	require.NoError(t, invokeHandler(cfg, secrets, newSlack, loadFixture(t, "sso_create_token.json")))
 	require.Len(t, calls, 1)
 	assert.Equal(t, "C-ALL", calls[0].channel)
-	assert.Contains(t, logs.String(), `msg="Evaluating Subscriber..." event_source=sso.amazonaws.com`)
+	assert.Contains(t, logs.String(), `event_source=sso.amazonaws.com`)
 }

@@ -18,28 +18,26 @@ type GrafanaOncallClient struct {
 	client HTTPClient
 }
 
-func NewGrafanaOncallClient() *GrafanaOncallClient {
-	return &GrafanaOncallClient{
-		client: &http.Client{},
-	}
-}
-
 // GrafanaOncallNotifier adapts a Notification to the Grafana Oncall webhook.
 type GrafanaOncallNotifier struct {
-	doer HTTPClient
+	doer       HTTPDoer
+	webhookURL string
 }
 
 func (n *GrafanaOncallNotifier) Type() string { return "grafana-oncall" }
 
 func (n *GrafanaOncallNotifier) Send(ctx context.Context, dest Destination, ev Notification) error {
-	client := &GrafanaOncallClient{client: n.doer}
+	if n.webhookURL == "" {
+		return fmt.Errorf("grafana-oncall webhook URL is empty")
+	}
+	client := &GrafanaOncallClient{client: httpDoerOrNew(n.doer)}
 	alert := &Alert{
 		UID:     uuid.NewString(),
 		Title:   "Audit Event (" + ev.Source + ")",
 		State:   "alerting",
 		Message: buildGrafanaMessage(ev),
 	}
-	return client.CreateAlertWithContext(ctx, dest.WebhookURL, alert)
+	return client.CreateAlertWithContext(ctx, n.webhookURL, alert)
 }
 
 type Alert struct {

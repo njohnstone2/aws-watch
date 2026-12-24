@@ -32,15 +32,15 @@ func TestHandler_RegistryDispatch(t *testing.T) {
 			return &AppConfig{Subscribers: []Subscriber{
 				{
 					Name: "Team All",
-					Notifiers: Notifiers{
-						Slack:         SlackConfig{Enabled: true, Sources: []string{"*"}, ChannelId: "C-ALL"},
-						GrafanaOncall: GrafanaOncallConfig{Enabled: true, Sources: []string{"*"}, WebhookUrl: server.URL + "/oncall"},
+					Destinations: []Destination{
+						{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "C-ALL", SecretRef: secret_slack_token},
+						{Type: "grafana-oncall", Enabled: true, Sources: []string{"*"}, SecretRef: "grafana_webhook"},
 					},
 				},
 				{
 					Name: "Team EC2",
-					Notifiers: Notifiers{
-						Slack: SlackConfig{Enabled: true, Sources: []string{"ec2.amazonaws.com"}, ChannelId: "C-EC2"},
+					Destinations: []Destination{
+						{Type: "slack", Enabled: true, Sources: []string{"ec2.amazonaws.com"}, ChannelID: "C-EC2", SecretRef: secret_slack_token},
 					},
 				},
 			}}, nil
@@ -48,7 +48,9 @@ func TestHandler_RegistryDispatch(t *testing.T) {
 	}
 	var slackCalls []slackCall
 	newSlack := slackClientFactoryForTest(t, &slackCalls, `{"ok":true}`)
-	secrets := &fakeSecretProvider{value: "xoxb-test"}
+	secrets := &fakeSecretStore{values: map[string]string{
+		secret_slack_token: "xoxb-test", "grafana_webhook": server.URL + "/oncall",
+	}}
 	deps := handlerDeps{
 		config: cfg, secrets: secrets, newSlack: newSlack,
 		doer: server.Client(), registry: Registry,
@@ -67,7 +69,10 @@ func TestHandler_RegistryDispatch(t *testing.T) {
 	assert.ElementsMatch(t, []string{"C-ALL", "C-EC2"}, channels)
 	require.Len(t, grafanaAlerts, 2)
 	assert.Equal(t, "Audit Event (ec2.amazonaws.com)", grafanaAlerts[1].Title)
-	assert.Len(t, secrets.calls, 2)
+	assert.Equal(t, []string{
+		secret_slack_token, "grafana_webhook",
+		secret_slack_token, "grafana_webhook",
+	}, secrets.calls)
 }
 
 func TestHandler_GenericDestinationConfig(t *testing.T) {
@@ -87,9 +92,9 @@ func TestHandler_GenericDestinationConfig(t *testing.T) {
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{Subscribers: []Subscriber{{
 				Name: "Team Generic",
-				ConfiguredDestinations: []Destination{
-					{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "C-GENERIC"},
-					{Type: "grafana-oncall", Enabled: true, Sources: []string{"*"}, WebhookURL: server.URL + "/oncall"},
+				Destinations: []Destination{
+					{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "C-GENERIC", SecretRef: secret_slack_token},
+					{Type: "grafana-oncall", Enabled: true, Sources: []string{"*"}, SecretRef: "grafana_webhook"},
 					{Type: "future-service", Enabled: true, Sources: []string{"*"}},
 				},
 			}}}, nil
@@ -98,7 +103,9 @@ func TestHandler_GenericDestinationConfig(t *testing.T) {
 	var slackCalls []slackCall
 	newSlack := slackClientFactoryForTest(t, &slackCalls, `{"ok":true}`)
 	deps := handlerDeps{
-		config: cfg, secrets: &fakeSecretProvider{value: "xoxb-test"},
+		config: cfg, secrets: &fakeSecretStore{values: map[string]string{
+			secret_slack_token: "xoxb-test", "grafana_webhook": server.URL + "/oncall",
+		}},
 		newSlack: newSlack, doer: server.Client(), registry: Registry,
 	}
 	logs := captureLogOutput(t)
@@ -121,9 +128,9 @@ func TestHandler_NotifierFailureIsNonFatal(t *testing.T) {
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{Subscribers: []Subscriber{{
 				Name: "Team All",
-				Notifiers: Notifiers{
-					Slack:         SlackConfig{Enabled: true, Sources: []string{"*"}, ChannelId: "C-ALL"},
-					GrafanaOncall: GrafanaOncallConfig{Enabled: true, Sources: []string{"*"}, WebhookUrl: server.URL + "/oncall"},
+				Destinations: []Destination{
+					{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "C-ALL", SecretRef: secret_slack_token},
+					{Type: "grafana-oncall", Enabled: true, Sources: []string{"*"}, SecretRef: "grafana_webhook"},
 				},
 			}}}, nil
 		},
@@ -131,7 +138,9 @@ func TestHandler_NotifierFailureIsNonFatal(t *testing.T) {
 	var slackCalls []slackCall
 	newSlack := slackClientFactoryForTest(t, &slackCalls, `{"ok":true}`)
 	deps := handlerDeps{
-		config: cfg, secrets: &fakeSecretProvider{value: "xoxb-test"},
+		config: cfg, secrets: &fakeSecretStore{values: map[string]string{
+			secret_slack_token: "xoxb-test", "grafana_webhook": server.URL + "/oncall",
+		}},
 		newSlack: newSlack, doer: server.Client(), registry: Registry,
 	}
 	logs := captureLogOutput(t)

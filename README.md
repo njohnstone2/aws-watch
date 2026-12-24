@@ -42,7 +42,7 @@ creates the Lambda using that private image — all in one `terraform apply`.
    (this creates `/aws/eks/<cluster>/cluster`), then list the cluster names in
    `eks_cluster_names`. Terraform adds a subscription filter for mutating audit verbs and
    a scoped Lambda invoke permission per cluster; a subscriber must also list `EKS` (or
-   `*`) in its notifier `sources`.
+   `*`) in its destination `sources`.
    The handler loads its subscriber list from S3, so `s3_config_content` is required —
    see `deploy/terraform/variables/example.tfvars` for the YAML shape. Channel IDs and
    event-source filters live in this config, not in Secrets Manager.
@@ -54,14 +54,20 @@ creates the Lambda using that private image — all in one `terraform apply`.
    commit the token. Set `create_slack_token_secret = false` if you manage that secret
    outside Terraform.
 
-   To send to other services, add a `destinations` entry to a subscriber in the S3 config.
-   Discord webhooks are supported via [docs/discord.md](docs/discord.md): set
+   Every destination in the S3 config declares `secret-ref`, naming the Secrets Manager
+   secret that holds its credential (Slack bot token, Discord webhook URL, Grafana Oncall
+   webhook URL, GoAlert integration token, or VictorOps REST endpoint URL). Discord
+   webhooks are supported via [docs/discord.md](docs/discord.md): set
    `create_discord_webhook_secret = true` to have Terraform create the `discord_webhook`
-   placeholder secret and its scoped IAM grant, then populate it out of band and reference
-   it with `secret-ref`. The same pattern applies to GoAlert
-   (`create_goalert_secret`, [docs/goalert.md](docs/goalert.md)) and Splunk On-Call
-   (`create_victorops_secret`, [docs/victorops.md](docs/victorops.md)). Legacy `notifiers:`
-   config continues to work.
+   placeholder secret and its scoped IAM grant, then populate it out of band. The same
+   pattern applies to GoAlert (`create_goalert_secret`, [docs/goalert.md](docs/goalert.md))
+   and Splunk On-Call (`create_victorops_secret`, [docs/victorops.md](docs/victorops.md)).
+   Grafana Oncall setup is in [docs/grafana-oncall.md](docs/grafana-oncall.md).
+
+   **Breaking change:** the legacy `notifiers:` config block, `webhook-url` field, and
+   implicit `slack_token` default were removed. Migrate to `destinations` with explicit
+   `secret-ref` values before upgrading (see `config/example.yaml` and
+   `deploy/terraform/variables/example.tfvars`).
 
 5. **Deploy with Terraform.**
    ```bash
@@ -114,7 +120,7 @@ If `~/.aws` uses an SSO profile, run `aws sso login --profile <name>` on the
 host first — the container reuses the cached token from `~/.aws/sso/cache`.
 `testdata/ec2_sg.json` is a CloudTrail event; `testdata/eks_audit.json` is an EKS audit event
 (`make local LOCAL_EVENT=eks_audit.json`). For the EKS fixture to produce a notification, a
-subscriber in the config must list `EKS` (or `*`) in its notifier `sources`. More fixtures can
+subscriber in the config must list `EKS` (or `*`) in its destination `sources`. More fixtures can
 be added as JSON files in `testdata/` using the same shape CloudWatch Logs sends to Lambda.
 
 ## Deploy to AWS

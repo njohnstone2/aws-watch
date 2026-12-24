@@ -10,10 +10,8 @@ import (
 // notifiers for an invocation.
 type NotifierDeps struct {
 	NewSlack    func(token string) slackPoster
-	Token       string // legacy slack_token
 	SecretValue string // value resolved from Destination.SecretRef
 	Doer        HTTPDoer
-	Secrets     SecretGetter
 }
 
 type NotifierFactory func(NotifierDeps, Destination) Notifier
@@ -21,14 +19,10 @@ type NotifierFactory func(NotifierDeps, Destination) Notifier
 // Registry maps config destination types to their adapter factories.
 var Registry = map[string]NotifierFactory{
 	"slack": func(d NotifierDeps, dest Destination) Notifier {
-		token := d.Token
-		if dest.SecretRef != "" {
-			token = d.SecretValue
-		}
-		return &SlackNotifier{newSlack: d.NewSlack, token: token}
+		return &SlackNotifier{newSlack: d.NewSlack, token: d.SecretValue}
 	},
 	"grafana-oncall": func(d NotifierDeps, dest Destination) Notifier {
-		return &GrafanaOncallNotifier{doer: httpDoerOrNew(d.Doer)}
+		return &GrafanaOncallNotifier{doer: httpDoerOrNew(d.Doer), webhookURL: d.SecretValue}
 	},
 	"discord": func(d NotifierDeps, dest Destination) Notifier {
 		return &DiscordNotifier{doer: httpDoerOrNew(d.Doer), webhookURL: d.SecretValue}
@@ -49,12 +43,14 @@ func httpDoerOrNew(doer HTTPDoer) HTTPDoer {
 	return doer
 }
 
-// secretRequiredTypes lists destination types whose credentials must come
-// from Secrets Manager via secret-ref.
+// secretRequiredTypes lists destination types whose credentials must be
+// supplied explicitly via secret-ref.
 var secretRequiredTypes = map[string]bool{
-	"discord":   true,
-	"goalert":   true,
-	"victorops": true,
+	"slack":          true,
+	"grafana-oncall": true,
+	"discord":        true,
+	"goalert":        true,
+	"victorops":      true,
 }
 
 // allowedExtraFields lists optional non-secret keys accepted per destination
@@ -83,13 +79,11 @@ func validateDestination(dest Destination, secretValue string) error {
 			return fmt.Errorf("goalert destination requires a valid http(s) url")
 		}
 	}
-	if secretRequiredTypes[dest.Type] {
-		if dest.SecretRef == "" {
-			return fmt.Errorf("destination type %q requires secret-ref", dest.Type)
-		}
-		if secretValue == "" {
-			return fmt.Errorf("empty secret value for secret-ref %q", dest.SecretRef)
-		}
+	if secretRequiredTypes[dest.Type] && dest.SecretRef == "" {
+		return fmt.Errorf("destination type %q requires secret-ref", dest.Type)
+	}
+	if dest.SecretRef != "" && secretValue == "" {
+		return fmt.Errorf("empty secret value for secret-ref %q", dest.SecretRef)
 	}
 	return nil
 }

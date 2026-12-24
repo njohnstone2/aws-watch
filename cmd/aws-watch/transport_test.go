@@ -69,10 +69,10 @@ func TestHandler_SecretRefResolvedOncePerInvocation(t *testing.T) {
 	cfg := &MockConfigClient{
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{Subscribers: []Subscriber{
-				{Name: "Team A", ConfiguredDestinations: []Destination{
+				{Name: "Team A", Destinations: []Destination{
 					{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "C-A", SecretRef: "teams_webhook"},
 				}},
-				{Name: "Team B", ConfiguredDestinations: []Destination{
+				{Name: "Team B", Destinations: []Destination{
 					{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "C-B", SecretRef: "teams_webhook"},
 				}},
 			}}, nil
@@ -96,10 +96,7 @@ func TestHandler_SecretRefResolvedOncePerInvocation(t *testing.T) {
 	for _, c := range calls {
 		assert.Equal(t, "xoxb-from-secret", c.token)
 	}
-	assert.Equal(t, []string{
-		secret_slack_token, "teams_webhook",
-		secret_slack_token, "teams_webhook",
-	}, secrets.calls)
+	assert.Equal(t, []string{"teams_webhook", "teams_webhook"}, secrets.calls)
 }
 
 func TestHandler_SecretRefFailureNonFatalAndEmitsMetric(t *testing.T) {
@@ -107,10 +104,13 @@ func TestHandler_SecretRefFailureNonFatalAndEmitsMetric(t *testing.T) {
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{Subscribers: []Subscriber{
 				{
-					Name:      "Team Legacy",
-					Notifiers: Notifiers{Slack: SlackConfig{Enabled: true, Sources: []string{"*"}, ChannelId: "C-LEGACY"}},
+					Name: "Team Default",
+					Destinations: []Destination{{
+						Type: "slack", Enabled: true, Sources: []string{"*"},
+						ChannelID: "C-LEGACY", SecretRef: secret_slack_token,
+					}},
 				},
-				{Name: "Team Secret", ConfiguredDestinations: []Destination{
+				{Name: "Team Secret", Destinations: []Destination{
 					{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "C-SECRET", SecretRef: "missing_secret"},
 				}},
 			}}, nil

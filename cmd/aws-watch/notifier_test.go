@@ -109,33 +109,34 @@ func TestNormalizeEvent(t *testing.T) {
 	}
 }
 
-func TestLegacyConfigDestinations(t *testing.T) {
+func TestSubscriberDestinations(t *testing.T) {
 	cfg := &AppConfig{Subscribers: []Subscriber{
 		{
 			Id: "teamA", Name: "Team A",
-			Notifiers: Notifiers{
-				Slack:         SlackConfig{Enabled: true, Sources: []string{"ec2"}, ChannelId: "C-A"},
-				GrafanaOncall: GrafanaOncallConfig{Enabled: true, Sources: []string{"*"}, WebhookUrl: "http://localhost/oncall"},
+			Destinations: []Destination{
+				{Type: "slack", Enabled: true, Sources: []string{"ec2"}, ChannelID: "C-A", SecretRef: "slack_token"},
+				{Type: "grafana-oncall", Enabled: true, Sources: []string{"*"}, SecretRef: "grafana_webhook"},
 			},
 		},
 		{
 			Id: "teamB", Name: "Team B",
-			Notifiers: Notifiers{
-				Slack: SlackConfig{Enabled: false, Sources: []string{"*"}, ChannelId: "C-B"},
+			Destinations: []Destination{
+				{Type: "slack", Enabled: false, Sources: []string{"*"}, ChannelID: "C-B", SecretRef: "slack_token"},
 			},
 		},
 	}}
 
 	dests := cfg.Destinations()
-	require.Len(t, dests, 2)
+	require.Len(t, dests, 3)
 	assert.Equal(t, Destination{
-		Type: "slack", Enabled: true, Sources: []string{"ec2"}, ChannelID: "C-A",
+		Type: "slack", Enabled: true, Sources: []string{"ec2"}, ChannelID: "C-A", SecretRef: "slack_token",
 		SubscriberID: "teamA", SubscriberName: "Team A",
 	}, dests[0])
 	assert.Equal(t, Destination{
-		Type: "grafana-oncall", Enabled: true, Sources: []string{"*"},
-		WebhookURL: "http://localhost/oncall", SubscriberID: "teamA", SubscriberName: "Team A",
+		Type: "grafana-oncall", Enabled: true, Sources: []string{"*"}, SecretRef: "grafana_webhook",
+		SubscriberID: "teamA", SubscriberName: "Team A",
 	}, dests[1])
+	assert.Equal(t, "teamB", dests[2].SubscriberID)
 }
 
 func TestSlackNotifier_Send(t *testing.T) {
@@ -171,10 +172,10 @@ func TestGrafanaOncallNotifier_Send(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	notifier := &GrafanaOncallNotifier{doer: server.Client()}
+	notifier := &GrafanaOncallNotifier{doer: server.Client(), webhookURL: server.URL + "/hook"}
 	assert.Equal(t, "grafana-oncall", notifier.Type())
 	err := notifier.Send(context.Background(),
-		Destination{WebhookURL: server.URL + "/hook"},
+		Destination{Type: "grafana-oncall", SecretRef: "grafana_webhook"},
 		NormalizeEvent(eventFromFixture(t, "eks_delete_deployment.json")))
 	require.NoError(t, err)
 	assert.NotEmpty(t, got.UID)

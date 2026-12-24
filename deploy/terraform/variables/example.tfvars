@@ -22,11 +22,12 @@ subscribers:
     destinations:
       - type: grafana-oncall
         enabled: true
-        webhook-url: http://localhost:8080/integrations/v1/formatted_webhook/ABCDEFGHIJKL1234567890XYZ/
+        secret-ref: grafana_webhook
         sources:
           - "iam"
       - type: slack
         enabled: true
+        secret-ref: slack_token
         channel-id: AAAAAAAAAAA
         sources:
           - "*"
@@ -35,6 +36,7 @@ subscribers:
     destinations:
       - type: slack
         enabled: true
+        secret-ref: slack_token
         channel-id: BBBBBBBBBBB
         sources:
           - "*"

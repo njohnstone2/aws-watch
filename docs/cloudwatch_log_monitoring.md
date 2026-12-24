@@ -11,5 +11,5 @@ Enable `audit` control plane logging on the cluster so EKS creates the
 `/aws/eks/<cluster>/cluster` log group. Add the cluster name to `eks_cluster_names` in
 your tfvars; Terraform creates a CloudWatch Logs subscription filter for mutating audit
 verbs (`create`, `update`, `delete`, `patch`) and a Lambda invoke permission scoped to
-that log group. Subscribers must list `EKS` (or `*`) in their notifier `sources` to receive
+that log group. Subscribers must list `EKS` (or `*`) in their destination `sources` to receive
 those events. A local replay fixture is available at `testdata/eks_audit.json`.

@@ -194,7 +194,7 @@ func TestHandler_AlertingDestinationDispatch(t *testing.T) {
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{Subscribers: []Subscriber{{
 				Name: "Team Oncall",
-				ConfiguredDestinations: []Destination{
+				Destinations: []Destination{
 					{Type: "goalert", Enabled: true, Sources: []string{"*"}, SecretRef: "goalert_token",
 						Extra: map[string]any{"url": server.URL}},
 					{Type: "victorops", Enabled: true, Sources: []string{"*"}, SecretRef: "victorops_endpoint"},
@@ -231,7 +231,7 @@ func TestHandler_AlertingConfigValidation(t *testing.T) {
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{Subscribers: []Subscriber{{
 				Name: "Team Oncall",
-				ConfiguredDestinations: []Destination{
+				Destinations: []Destination{
 					{Type: "goalert", Enabled: true, Sources: []string{"*"},
 						SecretRef: "goalert_token", Extra: map[string]any{"url": "not-a-url"}},
 					{Type: "victorops", Enabled: true, Sources: []string{"*"}},
