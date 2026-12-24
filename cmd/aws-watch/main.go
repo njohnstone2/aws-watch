@@ -9,7 +9,6 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
-	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/slack-go/slack"
 )
@@ -31,6 +30,8 @@ type handlerDeps struct {
 	config     configProvider
 	secrets    secretProvider
 	newSlack   func(token string) slackPoster
+	doer       HTTPDoer
+	registry   map[string]NotifierFactory
 	bucketName string
 	filename   string
 }
@@ -53,14 +54,16 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 		return err
 	}
 
-	slackToken, err := d.secrets.GetAwsSecret(ctx, secret_slack_token)
-	if err != nil {
-		log.WithError(err).Error("failed_to_get_slack_token")
-		return fmt.Errorf("get slack token secret: %w", err)
-	}
-	poster := d.newSlack(slackToken)
+	resolvedSecrets := resolveDestinationSecrets(ctx, d.secrets, c)
 
-	oncallClient := NewGrafanaOncallClient()
+	registry := d.registry
+	if registry == nil {
+		registry = Registry
+	}
+	notifierDeps := NotifierDeps{
+		NewSlack: d.newSlack,
+		Doer:     d.doer,
+	}
 
 	parsed, err := request.AWSLogs.Parse()
 	if err != nil {
@@ -103,61 +106,51 @@ func (d handlerDeps) handle(ctx context.Context, request events.CloudwatchLogsEv
 				}).Info("cloudtrail_event")
 			}
 
-			// Iterate over configured subscribers
+			notification := NormalizeEvent(event)
+
+			// Iterate over configured subscribers and their destinations.
 			for _, s := range c.Subscribers {
-				log.WithFields(log.Fields{
-					"team":           s.Name,
-					"event_source":   event.EventSource,
-					"oncall_sources": s.Notifiers.GrafanaOncall.Sources,
-					"slack_sources":  s.Notifiers.Slack.Sources,
-				}).Info("Evaluating Subscriber...")
-				if s.Notifiers.GrafanaOncall.Enabled && sliceContains(s.Notifiers.GrafanaOncall.Sources, event.EventSource) {
-					msg := oncallClient.buildMessage(event)
-					uid := uuid.New()
-					alert := &Alert{
-						UID:     uid.String(),
-						Title:   fmt.Sprintf("Audit Event (%s)", event.EventSource),
-						State:   "alerting",
-						Message: msg,
-					}
-					log.WithFields(log.Fields{
-						"team":        s.Name,
-						"source":      event.EventSource,
-						"alert_title": alert.Title,
-					}).Info("Posting event to Grafana Oncall")
-					log.WithFields(log.Fields{
-						"team":   s.Name,
-						"source": event.EventSource,
-						"msg":    msg,
-					}).Debug("grafana_oncall_message_payload")
-
-					err := oncallClient.CreateAlert(s.Notifiers.GrafanaOncall.WebhookUrl, alert)
-					if err != nil {
-						log.WithError(err).WithFields(log.Fields{
-							"team":   s.Name,
-							"source": event.EventSource,
-						}).Error("failed_post_to_grafana_oncall")
-					} else {
-						log.WithFields(log.Fields{
-							"team":        s.Name,
-							"source":      event.EventSource,
-							"alert_title": alert.Title,
-						}).Info("Message successfully sent to Grafana Oncall")
-					}
+				destTypes := make([]string, 0, len(s.Destinations))
+				for _, dest := range s.Destinations {
+					destTypes = append(destTypes, dest.Type)
 				}
+				log.WithFields(log.Fields{
+					"team":              s.Name,
+					"event_source":      event.EventSource,
+					"destination_types": destTypes,
+				}).Info("Evaluating Subscriber...")
 
-				if s.Notifiers.Slack.Enabled && sliceContains(s.Notifiers.Slack.Sources, event.EventSource) {
-					log.WithFields(log.Fields{
-						"team":   s.Name,
-						"source": event.EventSource,
-					}).Debug("Posting event to Slack")
-
-					msg := buildMessage(event)
-					pErr := postToSlack(ctx, poster, s.Notifiers.Slack.ChannelId, msg)
-					if pErr != nil {
+				for _, dest := range s.Destinations {
+					if !dest.Enabled || !sliceContains(dest.Sources, event.EventSource) {
+						continue
+					}
+					factory, ok := registry[dest.Type]
+					if !ok {
 						log.WithFields(log.Fields{
-							"channel_id": s.Notifiers.Slack.ChannelId,
-						}).WithError(pErr).Error("failed_post_to_slack")
+							"team": s.Name,
+							"type": dest.Type,
+						}).Warn("unknown_notifier_type")
+						continue
+					}
+					depsForDest := notifierDeps
+					if ref := dest.SecretRef; ref != "" {
+						resolved, ok := resolvedSecrets[ref]
+						if !ok || resolved.err != nil {
+							secretErr := resolved.err
+							if secretErr == nil {
+								secretErr = fmt.Errorf("secret %q not resolved", ref)
+							}
+							logNotificationFailure(secretErr, s.Name, dest.Type, event.EventSource)
+							continue
+						}
+						depsForDest.SecretValue = resolved.value
+					}
+					if err := validateDestination(dest, depsForDest.SecretValue); err != nil {
+						logNotificationFailure(err, s.Name, dest.Type, event.EventSource)
+						continue
+					}
+					if err := factory(depsForDest, dest).Send(ctx, dest, notification); err != nil {
+						logNotificationFailure(err, s.Name, dest.Type, event.EventSource)
 					}
 				}
 			}
@@ -190,12 +183,14 @@ func main() {
 		log.WithError(err).Fatal("failed_to_init_secrets_client")
 	}
 
+	httpDoer := newHTTPClient()
 	deps := handlerDeps{
 		config:  configClient,
 		secrets: secretsClient,
 		newSlack: func(token string) slackPoster {
 			return slack.New(token)
 		},
+		doer:       httpDoer,
 		bucketName: S3_BUCKET_NAME,
 		filename:   S3_FILENAME,
 	}

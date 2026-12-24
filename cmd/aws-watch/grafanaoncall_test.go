@@ -59,9 +59,7 @@ func TestBuildMessage(t *testing.T) {
 
 		expected := "AWS configuration change detected in account `123456789012` \n- Service: `ec2.amazonaws.com` \n- Username: example \n- Action: CreateSecurityGroup \n- Region: us-east-1 \n- UserAgent: AWS Internal \n- Time: 0001-01-01 00:00:00 \n- Resource: ```\"{\\\"groupName\\\":\\\"temp\\\",\\\"groupDescription\\\":\\\"example audit event\\\",\\\"vpcId\\\":\\\"vpc-a11a1111\\\"}\"```"
 
-		client := NewGrafanaOncallClient()
-
-		msg := client.buildMessage(*cloudtrailEvent)
+		msg := buildGrafanaMessage(NormalizeEvent(*cloudtrailEvent))
 		assert.Equal(t, expected, msg)
 	})
 
@@ -73,9 +71,7 @@ func TestBuildMessage(t *testing.T) {
 
 		expected := "EKS configmaps change detected in cluster `example-eks` \n- Username: example-user \n- Name: example \n- Namespace: default \n- URI: `/api/v1/namespaces/default/configmaps/example?fieldManager=kubectl-edit&fieldValidation=Strict` \n- Time: 0001-01-01 00:00:00\nRequest:\n```{\n  \"first\": \"abc\",\n  \"second\": \"def\"\n}```\nResponse:\n```{\n  \"first\": \"abc\",\n  \"second\": \"def\",\n  \"third\": \"123\"\n}```"
 
-		client := NewGrafanaOncallClient()
-
-		msg := client.buildMessage(*eksEvent)
+		msg := buildGrafanaMessage(NormalizeEvent(*eksEvent))
 		assert.Equal(t, expected, msg)
 	})
 }

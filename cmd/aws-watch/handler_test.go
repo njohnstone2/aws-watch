@@ -84,10 +84,9 @@ func slackSubscriber(channel string) *MockConfigClient {
 		LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 			return &AppConfig{Subscribers: []Subscriber{{
 				Name: "Team A",
-				Notifiers: Notifiers{Slack: SlackConfig{
-					Enabled:   true,
-					Sources:   []string{"*"},
-					ChannelId: channel,
+				Destinations: []Destination{{
+					Type: "slack", Enabled: true, Sources: []string{"*"},
+					ChannelID: channel, SecretRef: secret_slack_token,
 				}},
 			}}}, nil
 		},
@@ -142,18 +141,17 @@ func TestHandler_NoSubscribers(t *testing.T) {
 }
 
 func TestHandler_TokenSecretFailure(t *testing.T) {
-	errToken := errors.New("token secret unavailable")
-	secrets := &fakeSecretProvider{err: errToken}
+	secrets := &fakeSecretProvider{err: errors.New("token secret unavailable")}
 	slackCalls := &[]slackCall{}
 	newSlack := slackClientFactoryForTest(t, slackCalls, `{"ok":true}`)
+	logs := captureLogOutput(t)
 
-	err := invokeHandler(slackSubscriber("C1234567890"), secrets, newSlack, events.CloudwatchLogsEvent{})
+	err := invokeHandler(slackSubscriber("C1234567890"), secrets, newSlack, testEvent(t))
 
-	require.Error(t, err)
-	assert.ErrorIs(t, err, errToken)
-	assert.ErrorContains(t, err, "get slack token secret")
+	require.NoError(t, err)
 	assert.Equal(t, []string{secret_slack_token}, secrets.calls)
 	assert.Empty(t, *slackCalls)
+	assert.Contains(t, logs.String(), "notification_failed")
 }
 
 func TestHandler_ParseFailurePostsNothing(t *testing.T) {

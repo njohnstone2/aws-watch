@@ -6,6 +6,12 @@ cloudwatch_log_group_name = "CloudTrailManagementEvents"
 event_forwarding_enabled  = true
 events_cloudtrail_enabled = true
 
+# Create placeholder Secrets Manager secrets that you populate out of band.
+create_slack_token_secret     = true
+create_discord_webhook_secret = false
+create_goalert_secret         = false
+create_victorops_secret       = false
+
 # EKS audit log groups must already exist (enable EKS audit control plane logging first).
 # eks_cluster_names = ["example-eks"]
 
@@ -13,24 +19,24 @@ s3_config_content = <<EOF
 subscribers:
   - id: teamA
     name: Team A
-    notifiers:
-      grafana-oncall:
+    destinations:
+      - type: grafana-oncall
         enabled: true
-        webhook-url: http://localhost:8080/integrations/v1/formatted_webhook/ABCDEFGHIJKL1234567890XYZ/
+        secret-ref: grafana_webhook
         sources:
           - "iam"
-      slack:
+      - type: slack
         enabled: true
+        secret-ref: slack_token
         channel-id: AAAAAAAAAAA
         sources:
           - "*"
   - id: teamB
     name: Team B
-    notifiers:
-      grafana-oncall:
-        enabled: false
-      slack:
+    destinations:
+      - type: slack
         enabled: true
+        secret-ref: slack_token
         channel-id: BBBBBBBBBBB
         sources:
           - "*"

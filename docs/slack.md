@@ -18,6 +18,8 @@ NOTE: the bot token should begin with `xoxb-`
 ## Adding the bot to a channel / Finding your channel ID
 1. Navigate to https://app.slack.com/
 2. Select the slack channel and mention the bot to add it (e.g. @AWSWatch)
-3. Take note of the channel ID — it goes in the `slack.channel-id` field of each
-   subscriber in the S3 config file (see `config/example.yaml`), not in Secrets Manager \
+3. Take note of the channel ID — it goes in the S3 subscriber config, not in Secrets Manager.
+   Use `channel-id` on a `type: slack` entry in `destinations`, with
+   `secret-ref: slack_token` (or your own secret name) pointing at the Secrets Manager
+   secret holding the bot token (see `config/example.yaml`) \
 NOTE: The channel ID is the last section of the url (e.g. `https://app.slack.com/client/<WORKSPACE_ID>/<CHANNEL_ID>`)

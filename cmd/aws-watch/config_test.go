@@ -28,34 +28,20 @@ func TestLoadConfig(t *testing.T) {
 	}{
 		{
 			cfgClient: MockConfigClient{
-				LoadConfigFunc: func(ctx context.Context, bucket string, filename string) (*AppConfig, error) {
+				LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
 					return &AppConfig{
 						Subscribers: []Subscriber{
 							{
-								Id:   "teamA",
-								Name: "Team A",
-								Notifiers: Notifiers{
-									GrafanaOncall: GrafanaOncallConfig{
-										Enabled:    true,
-										WebhookUrl: "http://localhost:8080",
-										Sources:    []string{"ec2"},
-									},
-									Slack: SlackConfig{
-										Enabled:   true,
-										Sources:   []string{"iam"},
-										ChannelId: "AAAAAAAAAAA",
-									},
+								Id: "teamA", Name: "Team A",
+								Destinations: []Destination{
+									{Type: "grafana-oncall", Enabled: true, Sources: []string{"ec2"}, SecretRef: "grafana_webhook"},
+									{Type: "slack", Enabled: true, Sources: []string{"iam"}, ChannelID: "AAAAAAAAAAA", SecretRef: "slack_token"},
 								},
 							},
 							{
-								Id:   "teamB",
-								Name: "Team B",
-								Notifiers: Notifiers{
-									Slack: SlackConfig{
-										Enabled:   true,
-										Sources:   []string{"*"},
-										ChannelId: "BBBBBBBBBBB",
-									},
+								Id: "teamB", Name: "Team B",
+								Destinations: []Destination{
+									{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "BBBBBBBBBBB", SecretRef: "slack_token"},
 								},
 							},
 						},
@@ -67,30 +53,16 @@ func TestLoadConfig(t *testing.T) {
 			expect: &AppConfig{
 				Subscribers: []Subscriber{
 					{
-						Id:   "teamA",
-						Name: "Team A",
-						Notifiers: Notifiers{
-							GrafanaOncall: GrafanaOncallConfig{
-								Enabled:    true,
-								WebhookUrl: "http://localhost:8080",
-								Sources:    []string{"ec2"},
-							},
-							Slack: SlackConfig{
-								Enabled:   true,
-								Sources:   []string{"iam"},
-								ChannelId: "AAAAAAAAAAA",
-							},
+						Id: "teamA", Name: "Team A",
+						Destinations: []Destination{
+							{Type: "grafana-oncall", Enabled: true, Sources: []string{"ec2"}, SecretRef: "grafana_webhook"},
+							{Type: "slack", Enabled: true, Sources: []string{"iam"}, ChannelID: "AAAAAAAAAAA", SecretRef: "slack_token"},
 						},
 					},
 					{
-						Id:   "teamB",
-						Name: "Team B",
-						Notifiers: Notifiers{
-							Slack: SlackConfig{
-								Enabled:   true,
-								Sources:   []string{"*"},
-								ChannelId: "BBBBBBBBBBB",
-							},
+						Id: "teamB", Name: "Team B",
+						Destinations: []Destination{
+							{Type: "slack", Enabled: true, Sources: []string{"*"}, ChannelID: "BBBBBBBBBBB", SecretRef: "slack_token"},
 						},
 					},
 				},
@@ -98,10 +70,8 @@ func TestLoadConfig(t *testing.T) {
 		},
 		{
 			cfgClient: MockConfigClient{
-				LoadConfigFunc: func(ctx context.Context, bucket string, filename string) (*AppConfig, error) {
-					return &AppConfig{
-						Subscribers: []Subscriber{},
-					}, nil
+				LoadConfigFunc: func(context.Context, string, string) (*AppConfig, error) {
+					return &AppConfig{Subscribers: []Subscriber{}}, nil
 				},
 			},
 			bucket: "secondBucket",
