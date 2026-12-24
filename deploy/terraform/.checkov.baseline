@@ -90,10 +90,28 @@
             "file": "/secrets.tf",
             "findings": [
                 {
-                    "resource": "aws_secretsmanager_secret.slack_token",
+                    "resource": "aws_secretsmanager_secret.discord_webhook",
+                    "check_ids": [
+                        "CKV2_AWS_57"
+                    ]
+                },
+                {
+                    "resource": "aws_secretsmanager_secret.goalert_token",
+                    "check_ids": [
+                        "CKV2_AWS_57"
+                    ]
+                },
+                {
+                    "resource": "aws_secretsmanager_secret.slack_token[0]",
                     "check_ids": [
                         "CKV2_AWS_57",
                         "CKV_AWS_149"
+                    ]
+                },
+                {
+                    "resource": "aws_secretsmanager_secret.victorops_endpoint",
+                    "check_ids": [
+                        "CKV2_AWS_57"
                     ]
                 }
             ]

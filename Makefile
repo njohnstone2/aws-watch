@@ -144,6 +144,13 @@ security-checkov: ## Scan Terraform with Checkov (baseline = known findings)
 	$(TOOLS_DIR)/checkov-venv/bin/checkov -d $(TF_DIR) --framework terraform \
 		--baseline $(TF_DIR)/.checkov.baseline --compact --quiet
 
+security-checkov-append: ## Append new findings to Checkov (baseline = known findings)
+	$(TOOLS_DIR)/checkov-venv/bin/checkov -d $(TF_DIR) --framework terraform \
+		--create-baseline || true
+	jq --indent 4 '.failed_checks |= (sort_by(.file) | map(.findings |= (sort_by(.resource) | map(.check_ids |= sort))))' \
+		$(TF_DIR)/.checkov.baseline > $(TF_DIR)/.checkov.baseline.tmp && \
+		mv $(TF_DIR)/.checkov.baseline.tmp $(TF_DIR)/.checkov.baseline
+
 security-image: ## Scan built image for critical vulnerabilities
 	$(MAKE) build KO_TAGS=$(SCAN_TAG)
 	$(TOOLS_DIR)/trivy image --quiet --severity CRITICAL --ignore-unfixed \
